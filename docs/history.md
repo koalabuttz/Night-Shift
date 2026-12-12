@@ -1,5 +1,7 @@
 # Build history
 
+This branch adds **Tempo** after the 23 original builds. Run `python tools/history.py build tempo` here to reproduce the experiment. The table below covers the original series on `main`.
+
 Each numbered row links to the source tree for a playable build. The commit order follows development. Commit timestamps record the import. When two configurations shipped together, the second row is the one that the next build used as its starting point.
 
 From a full clone of `main`, use the ID in the second column to reproduce a build. The results go into `dist/history/<id>/` and the current checkout stays in place.

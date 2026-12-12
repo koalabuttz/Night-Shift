@@ -1,10 +1,12 @@
-# Night Shift
+# Night Shift · Tempo
 
 Drive through a neon city on a 64 KB Commodore 64. Leave your car, take a taxi for a spin, wave to someone on the sidewalk, then come back twelve hours later and see who remembers you.
 
 ![A pink car on the avenue at sunset](docs/sunset.png) ![A taxi turning between two pedestrians](docs/taxi.png)
 
-These frames come from the **Pulse 25** CPU replay. The car can turn between street redraws, so the first movement of the steering wheel can show up before the next view of the city is ready.
+**Experimental branch** · Start the taxi demo and watch the walkers near the curb. The car and rev bar can react at 25 Hz, while pedestrians change their stride and the patrol changes color at 6.25 Hz. Press **Live layers** to freeze those effects between street views. Press **Hold layers** to resume them. The two screenshots above show the Pulse 25 baseline.
+
+The cost on the simulated taxi run was one fewer full street redraw in 12.56 seconds. The new loader and game together occupy 35,730 bytes. [Read the measurements and limitations](docs/research.md).
 
 [Browse all 23 builds](docs/history.md) · [Explore the experiments](docs/research.md) · [Read the license](LICENSE)
 
@@ -13,7 +15,7 @@ These frames come from the **Pulse 25** CPU replay. The car can turn between str
 Use Python 3.12, Make and a full Git clone. Only the host build tools need Python.
 
 ```sh
-git clone https://github.com/koalabuttz/Night-Shift.git
+git clone --branch research/tempo https://github.com/koalabuttz/Night-Shift.git
 cd Night-Shift
 python3 -m venv .venv
 . .venv/bin/activate

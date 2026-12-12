@@ -6,13 +6,16 @@ function csv(path){
 }
 for(let budget of [19700,17200]){
   const c=startCity()
-  let ticks=csv('data/flow_wide_loom-'+budget+'-tour-ticks.csv')
+  let ticks=csv('data/tempo-'+budget+'-tour-ticks.csv')
   for(const t of ticks){
     c.stream(t.key,budget)
     for(let f of ['px','py','yaw','cyaw','speed','ride','driving','impact','contact','wanted','slide','arrests'])
        assert.strictEqual(c.r(f),t[f],f+' tick '+t.tick)
     assert.strictEqual(c.timing.spent,t.end,'time at tick '+t.tick)
     if(t.live){assert.strictEqual(c.m[0x43f8+c.m[require('./runtime').S.pulseSlot+1]],t.art)}
+  }
+  for (const [counter, field] of [["updates","change"],["feet","foot"],["lights","lamp"],["dials","meter"]]) {
+    assert.strictEqual(c.timing[counter], ticks.reduce((sum,t)=>sum+t[field],0),counter)
   }
   console.log('matched',budget,c.timing)
 }

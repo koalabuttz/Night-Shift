@@ -9,7 +9,7 @@ with sync_playwright() as p:
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
     page.set_default_timeout(3000)
-    page.goto(Path('Night-Shift-Pulse25.html').resolve().as_uri())
+    page.goto(Path('Night-Shift-Tempo.html').resolve().as_uri())
     page.screenshot(path='review/ui'+str(w)+'.png')
     print(w,page.evaluate('document.body.scrollWidth'),errors,flush=True)
     assert not errors and page.evaluate('document.body.scrollWidth')<=w

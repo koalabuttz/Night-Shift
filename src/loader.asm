@@ -27,6 +27,8 @@ token:
  jsr get
  beq launch
  bmi match
+ cmp #64
+ bcs nearby
  tax
 literal:
  jsr get
@@ -34,6 +36,21 @@ literal:
  dex
  bne literal
  jmp token
+nearby:
+ ; Six payload bits. Eight lengths and eight high distance values.
+ tax
+ and #7
+ sta $09
+ txa
+ lsr
+ lsr
+ lsr
+ sec
+ sbc #5
+ tax
+ jsr get
+ sta $08
+ jmp copymatch
 match:
  and #127
  clc
@@ -43,6 +60,7 @@ match:
  sta $08
  jsr get
  sta $09
+copymatch:
  lda $04
  clc
  adc $08

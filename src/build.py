@@ -140,6 +140,13 @@ def assemble_game(T,D,pointers,src,proposal,output):
     src=pulse25.inject(src,T,D)
     import shared
     src=shared.apply(src,T,'flow_wide_loom')
+    import tempo
+    src=tempo.apply(src,T,D)
+    src=tempo.lights(src,T)
+    # Zero height projects to zero at every depth. Reuse the existing
+    # immutable zero-angle product row, even when the linker moves it.
+    assert T['ypix'][:128] == T['rotprod'][:128] == bytes(128)
+    T['ypix']=T['ypix'][128:]
     _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
     code_end=trial['mainend']
     print('Simulation end',hex(trial['driveend']))
@@ -174,6 +181,9 @@ def assemble_game(T,D,pointers,src,proposal,output):
                 loc[k]=adr;pair[0]=adr+len(T[k]);break
         else:raise weave.Reject('placement',k)
     for key,(main,offs,shift) in pointers.items():T[key]=blob((loc[main]+x)>>shift for x in offs)
+    for label,shift in [('ypixlo',0),('ypixhi',8)]:
+        addr=[loc['rotprod']]+[loc['ypix']+i*128 for i in range(9)]
+        T[label]=blob(x>>shift for x in addr)
     for k in T:
         src+=f'\n.org ${loc[k]:04x}\n{k}: .asset {k}\n'
     # Pack reuse flags after precalc has finished with the raw direction table.
@@ -194,6 +204,7 @@ def assemble_game(T,D,pointers,src,proposal,output):
     if output: (output/'.build/compiled.asm').write_text(src)
     mem,sy,end=assemble(src,T,D)
     sweep.validate(sy,T)
+    assert sy["stripeimage"] % 256 == 0
     coast.validate(sy,T,mem)
     if 'glidehit' in sy:glide.validate(sy,mem)
     print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])

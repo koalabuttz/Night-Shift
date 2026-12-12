@@ -44,7 +44,7 @@ function startCity(seed=0x9358,files={},crossing=false){
     x=153;y=41;pc=((pop()|(pop()<<8))+1)&65535
  }
  const bank=new Uint8Array(0x6800),reg=new Uint8Array(4096),lastProfiles=new Uint8Array(40)
- let spent=0,due=0,ready=false,scenes=0,samples=0,updates=0
+ let spent=0,due=0,ready=false,scenes=0,samples=0,updates=0,feet=0,lights=0,dials=0
  function index(base,k){let off=base+k;spent+=((base^off)&256)?1:0;return off&65535}
  function latch(){
     bank.set(m.subarray(0x4000,0x6800),0x4000);reg.set(io);lastProfiles.set(profiles)
@@ -74,12 +74,36 @@ function startCity(seed=0x9358,files={},crossing=false){
      joy=buttons;spent+=7
      push(pc>>8);push(pc);push((p&239)|32);p|=4
      pc=m[65534]|(m[65535]<<8);run(resume)
-     if(live && ready && i===1 && m[S.pulseRide+1]!==255 && m[S.ride]===m[S.pulseRide+1]){
-        const h=m[S.pulseSlot+1]
-        if(bank[0x43f8+h]!==m[0x43f8+h] || reg[2*h]!==io[2*h])updates++
-        for(let j=0;j<4;j++){
-           bank[0x43f8+j+h]=m[0x43f8+j+h];bank[0x47f8+j+h]=m[0x47f8+j+h]
-           reg[2*(h+j)]=io[2*(h+j)]
+     // Keep the latest complete street. Mirror only IRQ-owned bytes. In
+     // particular, color RAM is being copied in pieces during publication.
+     if(live && ready && i===1 && m[S.tempoEnabled+1]){
+        if(m[S.pulseRide+1]!==255 && m[S.ride]===m[S.pulseRide+1]){
+           const h=m[S.pulseSlot+1]
+           if(bank[0x43f8+h]!==m[0x43f8+h] || reg[2*h]!==io[2*h])updates++
+           for(let j=h;j<h+4;j++){
+              bank[0x43f8+j]=m[0x43f8+j];bank[0x47f8+j]=m[0x47f8+j]
+              reg[2*j]=io[2*j]
+           }
+        }
+        for(let h=0;h<8;h++){
+           const role=m[S.tempoRole+h]
+           if(!role)continue
+           if(role&128){
+              if(reg[39+h]!==io[39+h])lights++
+              reg[39+h]=io[39+h];reg[40+h]=io[40+h]
+           }else{
+              if(bank[0x43f8+h]!==m[0x43f8+h])feet++
+              bank[0x43f8+h]=m[0x43f8+h];bank[0x47f8+h]=m[0x47f8+h]
+           }
+        }
+        if(m[S.tempoCarID+1]!==255){
+           const page=0x4000+(reg[24]>>4)*1024
+           let changed=false
+           for(let j=2;j<=8;j++){
+              changed ||= bank[page+j]!==m[page+j]
+              bank[page+j]=m[page+j];reg[2048+j]=io[2048+j]
+           }
+           if(changed)dials++
         }
      }
    }
@@ -155,5 +179,5 @@ function startCity(seed=0x9358,files={},crossing=false){
     return rgb
  }
  function roster(){return Array.from({length:25},(_,i)=>Array.from(m.slice(1024+i*40,1064+i*40),v=>String.fromCharCode(v<32?v+64:v)).join('')).join('\n')}
- return {m,io,profiles:lastProfiles,step,stream,finish,frame,get ready(){return ready},get timing(){return {spent,due,updates,samples,scenes}},resume,pixels,roster,files,r:k=>m[S[k]],get ledger(){return ledger}}
+ return {m,io,profiles:lastProfiles,step,stream,finish,frame,get ready(){return ready},get timing(){return {spent,due,updates,feet,lights,dials,samples,scenes}},resume,pixels,roster,files,r:k=>m[S[k]],get ledger(){return ledger}}
 }

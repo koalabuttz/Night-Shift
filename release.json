@@ -1,9 +1,9 @@
 {
-  "id": "pulse25",
-  "name": "Pulse 25",
+  "id": "tempo",
+  "name": "Tempo",
   "sha256": {
-    "d64": "ae17120a20cdfc7744b87045abccb62c95c089c337b1fc4610c648285a033e8f",
-    "prg": "b322e8172fdbe2a7c36772cdd411e145fdbbc400612fc14dfaf1db3a2c54e7e4",
-    "html": "83f51610b972c69d9adee8e06942cdb1c1ab1f19f88783c2f59662c3faeee5d9"
+    "d64": "e64f436547c6c03b668ff991f32e80e6393728fa89f4fbcd59b23bf09fcf3476",
+    "prg": "ba74c23349d384ec61eea0dcf2cb6286de6f106f7268e2540f451c95309f8c79",
+    "html": "455a1df8c12aab5bbacc6a1d6bef876f24e1185c1bfed91413231212639cbcde"
   }
 }

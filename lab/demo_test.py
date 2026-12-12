@@ -6,7 +6,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('BROWSER','/tmp/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
  v=b.new_page(viewport={'width':390,'height':855},has_touch=True,is_mobile=True)
  errors=[];v.on('pageerror',lambda e:errors.append(str(e)))
- v.goto(Path('Night-Shift-Pulse25.html').resolve().as_uri())
+ v.goto(Path('Night-Shift-Tempo.html').resolve().as_uri())
  v.tap('#launch')
  v.wait_for_function('city.timing.samples>=107')
  assert v.evaluate('city.timing.updates>=4 && r("ride")===1')

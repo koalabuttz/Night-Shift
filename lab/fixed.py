@@ -16,19 +16,23 @@ def replay(name):
         for j in range(2):
             c.irq();b.until(s['mainloop'])
         tick+=1
-    phases=['geometry','roadpaint','actors','present','postactors'] if not int(q['cached']) else ['actors','postactors']
     points={};start=c.processorCycles;c.step()
+    b.until(s['checkscene'])
+    for _ in range(256):
+        if c.pc in (s['actors'], s['renderall']):break
+        c.step()
+    else:raise RuntimeError('missing scene decision')
+    phases=['geometry','roadpaint','actors','present','postactors'] if not b.read('fastpass') else ['actors','postactors']
     for k in phases:
         b.until(s[k]);points[k]=c.processorCycles
         if k=='present':count=b.read('rimdirty')
     if 'present' not in points:count=0
     b.until(s['mainloop']);duration=c.processorCycles-start
-    assert bool(b.read('fastpass'))==bool(int(q['cached']))
     pic=b.framepic()
     digest=lambda a:hashlib.sha256(a).hexdigest()[:16]
     body=digest(pic.tobytes())
     reg=m.io[21];m.io[21]=0;bg=digest(b.framepic().tobytes());m.io[21]=reg
-    rows.append(dict(frame=q['frame'],tick=int(q['tick']),stamp=stamp,cycles=duration,geo=points.get('roadpaint',0)-points.get('geometry',0),publish=points['postactors']-points.get('present',points['postactors']),dirty_roofs=count,bg=bg,whole=body,z=digest(m[s['wallz']:s['wallz']+40])))
+    rows.append(dict(frame=q['frame'],tick=int(q['tick']),stamp=stamp,cycles=duration,cached=b.read('fastpass'),geo=points.get('roadpaint',0)-points.get('geometry',0),publish=points['postactors']-points.get('present',points['postactors']),dirty_roofs=count,bg=bg,whole=body,z=digest(m[s['wallz']:s['wallz']+40])))
  with open('data/'+name+'-fixed.csv','w')as f:
     w=csv.DictWriter(f,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
  leg=[r for r in rows if 31<=r['tick']<345]

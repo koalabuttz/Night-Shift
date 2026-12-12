@@ -1,44 +1,54 @@
-# Reproduce a drive
+# Tempo · what needs a new street view?
 
-Pulse 25 lets the player sprite change on a 25 Hz simulation tick while the street redraws at its own pace. The test follows the same taxi through four handbrake turns. It measures the time from the first steering sample to publication of an angled sprite. It ends before display scanout.
+A pedestrian can take a step before the road behind them changes. Tempo separates a few small visual changes from the cost of drawing all 40 columns. All decisions run in the native C64 program. The browser presents the resulting bytes.
 
-## Current lab
+## Try the comparison
 
-Start in a full clone of `main` with [the build environment](../README.md) active. Install Node.js for the JavaScript checks. This run used Node 24.
+Start the taxi demo with the **CPU 19,700** setting. Watch the crossing, the rev bar during acceleration and the taxi's first hard turn. Tap **Live layers** to hold the effects at the last completed view. Tap **Hold layers** to restore independent updates. Both settings run the same code. The **Fast** setting draws a full view on each step and bypasses this comparison.
+
+| Layer | Update rule | Limits |
+| --- | --- | --- |
+| Player car | Check pose every 40 ms | The same car must still own four unclipped sprites. |
+| Rev bar | Check speed every 40 ms | Only seven cells of a published driving view. Writes pause during the color transfer. |
+| Walker poses | Advance the pose every fourth tick | A two- or four-frame bank keeps its direction. Greeting pauses suspend independent resident steps. |
+| Patrol lights | Sample pursuit and phase every fourth tick | Only the published police pair may change color. A full red/blue cycle takes 320 ms. |
+| Street and actor positions | Complete the native redraw or reuse an unchanged street | Occlusion, reflections and position still move in discrete steps. Feet can move before their owner advances. |
+
+[The compiler pass](../src/tempo.py) records who owns each sprite after depth sorting. The interrupt reads a separate published copy. [The clock routine](../src/tempo.asm) changes pose bits inside the current bank and writes both sprite pointer tables. Disk and ledger operations disarm it. A scene publication catches up with any steps taken during drawing. The camera cache can ignore speed and the low two heading bits because the remaining street consumers quantize at those boundaries. Actors still use their full inputs.
+
+## What changed
+
+These are CPU simulation results from seed `$9358` and the [same recorded controls](../web/tour.json). The moving window spans 314 steps, or 12.56 s. The [raw summary](tempo-results.json) calls Pulse 25 by its compiler setting `flow_wide_loom`.
+
+| Measurement | Pulse 25 | Tempo |
+| --- | ---: | ---: |
+| Packed PRG bytes | 38,813 | 35,730 |
+| Mean foreground cycles for matched moving views | 123,930 | 122,494 |
+| Full redraws at 19,700 cycles per interrupt | 93 | 92 |
+| Additional cached presentations at that budget | 0 | 8 |
+| Full redraws at 17,200 cycles per interrupt | 80 | 79 |
+| Mean response on four left turns at 19,700 | 42.65 ms | 43.14 ms |
+| Largest physics interrupt on the higher-budget tour | 4,625 cycles | 4,660 cycles |
+
+Tempo did less work on average in the fixed-pose replay. During the live drive the new interrupts also consumed time and changed when the renderer sampled a pose. Both live budgets completed one fewer geometry redraw. The 100 presentations at the higher budget include eight that reused geometry.
+
+Across the **entire 424-step tape** at the higher budget, the program made 52 independent car changes, 204 individual walking sprite changes, 25 police color changes and 27 rev bar changes. Multiple sprites can change on the same tick. These counts measure writes that changed visible state between presentations. They are not additional frames. Vehicle positions, speed, steering, pursuit and other recorded gameplay fields agreed across the shared tapes.
+
+The [packer](../src/pack.py) now prices short, nearby matches separately. A two-byte token can copy 3–10 bytes at distances 1–2,047. Longer or more distant copies retain the three-byte encoding. The loader-only experiment reduced the original PRG to 35,429 bytes and added about 2.6% to simulated boot cycles. With Tempo installed the final PRG saves 3,083 bytes against Pulse 25. This frees load space. Runtime memory is still tightly packed. The height-zero projection shares a zero table with rotation, the headlight compiler trims transparent margins and the bridge clip buffer stays clear away from the bridge.
+
+## Reproduce
+
+From a full clone of this branch, activate [the build environment](../README.md) and install Node.js. The recorded run used Node 24.
 
 ```sh
-make check
-python tools/lab.py --out dist/pulse-test
-cd dist/pulse-test
+make web
+python tools/lab.py --out dist/tempo-test
+cd dist/tempo-test
 sh reproduce.sh
 ```
 
-Choose a fresh output directory for each run. Alternatively, `make lab` creates a new directory and prints its path. The script retrieves the Facet and Pulse source trees from local Git history and rebuilds them alongside the unmodified player trial. The [trial generator](../lab/make_trials.py) then produces the three combinations used in the comparison.
+Choose a new output directory for each test. The lab rebuilds Facet for the shared camera tape, Pulse 25 for the comparison and Tempo for the candidate. The test compares decoded pixels and depth hashes for 189 matched views. A separate set of 400 poses compares complete decoded frames, all 40 wall depths and the first 48 VIC registers. There are also 600 steering ownership cases, 498 clock cases, a shutdown check and a byte comparison of the unpacked runtime image. Browser parity checks simulation state and cycle counts on both budgets and compares independent update totals. Node also exercises 12,000 more simulation steps.
 
-| Inspect | What to look for |
-| --- | --- |
-| `proof/results.json` | Steering delay, full street redraws and matched rendering cost |
-| `proof/verify.txt` | 600 sprite ownership cases and 400 views across four routes |
-| `proof/parity.txt` | Browser and Python CPU state over 424 steps at each interrupt budget |
-| `proof/fuzz.txt` | Additional simulated input sequences |
-| `data/` | Per-tick, per-frame and per-event records for individual routes |
+Run `python compare.py` in the prepared lab with FFmpeg and DejaVu fonts for a silent, quarter-speed comparison. Optional browser checks use Playwright with the Chromium executable selected by `BROWSER`. Create `review/` before running `python viewtest.py` and `python demo_test.py`.
 
-At 19,700 simulated cycles per interrupt, the four turn delays averaged 42.65 ms. The street redrew 93 times in the 12.56-second measurement window. Reflections and other actors wait for a street redraw, so a reflection can lag the car. The four measured turns are all left turns in one city. The second budget, 17,200 cycles, is a sensitivity check. Neither budget models a complete VIC-II raster.
-
-The two README frames are RGB samples 8 and 51, indexed from zero, in `data/flow_wide_loom-19700-tour.npz`. The original experiment notes are retained as [archive text](../lab/archive-notes.txt). References there to packaged binaries and recorded media refer to the original distribution.
-
-## Earlier experiments
-
-Use a separate Git worktree to run an older lab without disturbing the current checkout. For example, the Forge build holds the search code, candidate plans, winners and selection rules.
-
-```sh
-git worktree add --detach ../night-shift-forge "$(git log -1 --format=%H --grep='^Night-Shift-Build: forge$')"
-cd ../night-shift-forge
-python tools/lab.py --out dist/search
-cd dist/search
-python run_search.py --help
-```
-
-Each lab restores its historical folder names and comparison builds. Check the lab's `requirements-measured.txt` and original notes before running optional scripts. Some need SciPy, a C compiler, FFmpeg or a browser. Comparison videos, saved captures and compiled outputs are excluded from the repository.
-
-To regenerate the two Reunion demo disks, use the `residents-16k` revision and run `python reunion.py` followed by `python demo.py` inside its prepared lab. Both disks add a saved encounter to the corresponding Residents program.
+The four timed turns share a route and direction. The CPU hosts omit VIC-II contention, display scanout and physical controller latency. The browser holds a completed street to hide intermediate writes, so real hardware could reveal tearing. Hardware timing and drive behavior remain unverified.

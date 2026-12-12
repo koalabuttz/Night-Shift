@@ -3,11 +3,11 @@ from cpu import generate
 from base64 import b64encode
 from preview import PALETTE
 import json
-base=P('flow_wide_loom/block/.build')
+base=P('tempo/block/.build') if P('tempo/block/.build').exists() else P('joy/block/.build')
 def computer():
  data=b64encode((base/'extracted.prg').read_bytes()).decode()
  s=json.loads((base/'symbols.json').read_text())
- keys='city screened mainloop keylast exitf1 releasef1 ticks clockH speed wanted impact steeringrate slide alarm contact escape proximity arrests stall access px py ride yaw cyaw course driving dents copx copyy broken fleetX fleetY fleetDir autoLane greetsL greetsH lastDist lastL lastH visibleN walkN seenN passgate diskStatus statustime outcount seedH seedL column fresh_ray walkray camx camy rayoff wallgap side stepx stepy ax ay fastpass angle flipstores scaninput pulseRide pulseSlot frames'.split()
+ keys='city screened mainloop keylast exitf1 releasef1 ticks clockH speed wanted impact steeringrate slide alarm contact escape proximity arrests stall access px py ride yaw cyaw course driving dents copx copyy broken fleetX fleetY fleetDir autoLane greetsL greetsH lastDist lastL lastH visibleN walkN seenN passgate diskStatus statustime outcount seedH seedL column fresh_ray walkray camx camy rayoff wallgap side stepx stepy ax ay fastpass angle flipstores scaninput pulseRide pulseSlot tempoRole tempoCarID tempoEnabled frames'.split()
  # Observe the native entry instructions, without writing to C64 RAM.
  code=generate()
  # Profile codes are zero for an inherited ray, one for an
@@ -21,4 +21,4 @@ def computer():
  return 'const COST='+json.dumps(__import__('py65.devices.mpu6502',fromlist=['MPU']).MPU.cycletime)+';const S='+json.dumps({k:s[k] for k in keys})+', C='+json.dumps(c)+", program=Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))\n"+P('core.js').read_text().replace('@CPU@',code)
 if __name__=='__main__':
  P('runtime.js').write_text(computer()+'\nmodule.exports={S,C,startCity}\n')
- if P('shell.html').exists():P('Night-Shift-Pulse25.html').write_text(P('shell.html').read_text().replace('@CORE@',computer()).replace('@PANEL@',P('panel.js').read_text().replace('@TOUR@',P('tour.json').read_text().strip())))
+ if P('shell.html').exists():P('Night-Shift-Tempo.html').write_text(P('shell.html').read_text().replace('@CORE@',computer()).replace('@PANEL@',P('panel.js').read_text().replace('@TOUR@',P('tour.json').read_text().strip())))

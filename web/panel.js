@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 const screen2=$('screen').getContext('2d',{alpha:false}), mini=$('map').getContext('2d'), hex=n=>n.toString(16).toUpperCase().padStart(4,'0')
 const types=['Coupe','Taxi','Panel van','Sport compact','Coupe','Taxi','Panel van'],coats=['#fa879c','#fff197','#86e2de','#9eff93','#df7cf0','#f49858','#98a1ff']
 let disk={},paused=false,started=false,controls=new Set(),pointers=new Map(),lastTime=0,balance=0,flashUntil=0,message='',sound=null,synthetic=0
-const storage='nightshift.pulse25.disk.1'
+const storage='nightshift.tempo.disk.1'
 const slots=['NSJOYRIDEA','NSJOYRIDEB']
 function validDisk(d){
  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!slots.includes(k)))throw Error()
@@ -21,11 +21,12 @@ function takeover(){
 function showTiming(){
  $('rate').textContent=budget?'CPU '+(budget===19700?'19,700':'17,200'):'Fast · 25 Hz'
  $('split').disabled=!budget
- $('split').textContent=live?'Live car':'Hold car'
+ $('split').textContent=live?'Live layers':'Hold layers'
  $('split').setAttribute('aria-pressed',String(live&&!!budget))
- const {updates}=city.timing
- const active=r('ride')!==255&&city.m[S.pulseRide+1]===r('ride')
- $('clockinfo').textContent=!budget?'Full frame':!live?'Scene locked':!started?'25 Hz · Player':city.ledger?'Ledger':!active?'Scene locked':updates+' extra moves'
+ const {updates,feet,lights,dials}=city.timing
+ $('clockinfo').textContent=!budget?'Full frame':!live?'Scene locked':!started?'25 Hz · 6.25 Hz':city.ledger?'Ledger':(updates+feet+lights+dials)+' changes'
+ $('layerstats').textContent=`Car ${updates}   ·   Feet ${feet}   ·   Lights ${lights}   ·   Revs ${dials}`
+
 }
 $('rate').onclick=()=>{
  if(city.ledger)return

@@ -7,7 +7,7 @@ from concurrent.futures import ProcessPoolExecutor
 from statistics import mean
 def sequence(label):
  if label!='sweep':return routes(label)
- g=json.load(open('flow_wide_loom/block/.build/city.json'))['grid']
+ g=json.load(open('tempo/block/.build/city.json'))['grid']
  r=Random(73535);rows=[]
  while len(rows)<128:
     x=r.randrange(8,119);y=r.randrange(8,119)
@@ -16,7 +16,7 @@ def sequence(label):
     rows.append(q)
  return rows
 def check(label):
-    a,b=Native('flow_solo'),Native('flow_wide_loom')
+    a,b=Native('flow_wide_loom'),Native('tempo')
     rows=[]
     for i,pose in enumerate(sequence(label)):
         def run(n):
@@ -27,11 +27,11 @@ def check(label):
             return c.processorCycles-t,bytes(m[s['wallz']:s['wallz']+40]),n.framepic().tobytes(),bytes(m.io[:48])
         f=run(a);h=run(b)
         assert f[1:]==h[1:],(label,i,pose)
-        rows.append(dict(route=label,i=i,solo=f[0],combined=h[0],**pose))
-    print(label,len(rows),round(mean(r['solo']-r['combined'] for r in rows)),flush=True)
+        rows.append(dict(route=label,i=i,pulse25=f[0],tempo=h[0],**pose))
+    print(label,len(rows),round(mean(r['pulse25']-r['tempo'] for r in rows)),flush=True)
     return rows
 def pulse():
-    b=Native('flow_wide_loom');s,m=b.s,b.m;seen=set()
+    b=Native('tempo');s,m=b.s,b.m;seen=set()
     for slot in range(5):
         for x in [4,6,102,136,144,177,178,253]:
             for mask in [0,1,2]:

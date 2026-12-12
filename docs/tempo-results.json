@@ -1,0 +1,92 @@
+{
+  "19700": {
+    "flow_wide_loom": {
+      "street_redraws": 93,
+      "hz": 7.404,
+      "cached": 0,
+      "turn_ms": [
+        43.346,
+        42.698,
+        41.486,
+        43.08
+      ],
+      "mean_turn_ms": 42.652,
+      "max_physics_irq": 4625,
+      "irq_updates": {
+        "change": 52,
+        "foot": 0,
+        "lamp": 0,
+        "meter": 0
+      }
+    },
+    "tempo": {
+      "street_redraws": 92,
+      "hz": 7.325,
+      "cached": 8,
+      "turn_ms": [
+        43.406,
+        42.752,
+        43.25,
+        43.14
+      ],
+      "mean_turn_ms": 43.137,
+      "max_physics_irq": 4660,
+      "irq_updates": {
+        "change": 52,
+        "foot": 204,
+        "lamp": 25,
+        "meter": 27
+      }
+    }
+  },
+  "17200": {
+    "flow_wide_loom": {
+      "street_redraws": 80,
+      "hz": 6.369,
+      "cached": 0,
+      "turn_ms": [
+        43.834,
+        43.087,
+        42.953,
+        43.526
+      ],
+      "mean_turn_ms": 43.35,
+      "max_physics_irq": 4625,
+      "irq_updates": {
+        "change": 52,
+        "foot": 0,
+        "lamp": 0,
+        "meter": 0
+      }
+    },
+    "tempo": {
+      "street_redraws": 79,
+      "hz": 6.29,
+      "cached": 6,
+      "turn_ms": [
+        43.9,
+        43.157,
+        43.727,
+        43.594
+      ],
+      "mean_turn_ms": 43.594,
+      "max_physics_irq": 4660,
+      "irq_updates": {
+        "change": 52,
+        "foot": 202,
+        "lamp": 25,
+        "meter": 28
+      }
+    }
+  },
+  "matched": {
+    "pulse25": 123929.85,
+    "tempo": 122494.22
+  },
+  "mean_cycles_saved": {
+    "train": 375.46,
+    "holdout": 155.91,
+    "quay": 167.5,
+    "sweep": 338.95
+  }
+}

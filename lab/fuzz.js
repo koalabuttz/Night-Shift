@@ -1,7 +1,7 @@
 const {startCity,S}=require('./runtime')
 let b=startCity()
 const fs=require('fs'),assert=require('assert')
-const g=JSON.parse(fs.readFileSync('flow_wide_loom/block/.build/city.json')).grid
+const g=JSON.parse(fs.readFileSync('tempo/block/.build/city.json')).grid
 function bad(x,y){return x>127||y>127||g[(x>>3)+16*(y>>3)]||(x>=116&&y>=40&&y<64)}
 let n=12345; function rand(){n=(n*16807)%2147483647;return n/2147483647}
 let ids=new Set(),max=0,actions=0,visible=0,wanted=0,slides=0,escape=0,hot=0,walk=0,hit=0;let last=0
