@@ -724,7 +724,9 @@ nextcol:
  adc angle
  sta rayang
  tay
+fresh_ray:
  lda absXX,y
+ and #15
  sta ax
  lda absYY,y
  sta ay
@@ -930,6 +932,7 @@ getrange:
  sta tabptr+1
  lda (tabptr),y
  sta rawdist
+project_column:
  ldx column
  lda fishlo,x
  sta tabptr
@@ -1141,10 +1144,23 @@ straightcurb:
  jsr drawcolumn
  jsr deck
  inc column
- lda column
- cmp #40
+ ldx column
+ cpx #40
  beq geomdone
- jmp nextcol
+ ; The deck needs this column's real angle even when the wall hit repeats.
+ lda rayoff,x
+ clc
+ adc angle
+ sta rayang
+ tay
+ lda absXX,y
+ and reuse_mask,x
+ beq no_reuse
+ ; Same direction vector and visibility sector. Keep the previous raw
+ ; wall hit and bay, but redo the lens correction and all column drawing.
+ jmp project_column
+no_reuse:
+ jmp fresh_ray
 geomdone:rts
 elevlookup:
  lda elevlo,x

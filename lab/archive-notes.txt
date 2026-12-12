@@ -1,0 +1,66 @@
+# Night Shift v5 · Sharing a wall hit between adjacent columns
+
+This is a development experiment on the v5 city. Both builds draw all 40 columns. Only the candidate skips some repeated wall queries. The original game and the experimental build are in separate folders. The candidate has no runtime model dependency.
+
+## What changed in the sample
+
+All 384 paired views had identical checked outputs, including 15,360 individual column comparisons. The candidate used fewer loop cycles on each paired sample. It reused 5,084 wall hits. With reuse disabled in the same binary, the loop cost more than v5 in every sample.
+
+| Nominal cycles | Stock v5 | Reuse enabled | Reduction |
+| --- | ---: | ---: | ---: |
+| Mean geometry | 99,469.6 | 93,881.2 | 5.62% |
+| Mean main loop | 141,664.5 | 136,065.7 | 3.95% |
+| 95th percentile main loop | 182,125 | 176,669 | 3.00% |
+| Slowest sampled main loop | 189,639 | 184,500 | 2.71% |
+
+The mean loop cost with reuse disabled was 142,045.6 cycles. That puts the gross saving at about 5,980 cycles and the net saving after overhead and layout changes at about 5,599 cycles per view. A change of 3.95% in mean loop cycles is below the proposed research threshold, and this CPU experiment cannot measure the time between displayed frames.
+
+For the 64-view turn on the ramp, the candidate spent an average of 47,091 cycles in the terrain routine and 15,185 finding and projecting wall hits. The slowest view was on this turn. The current routine already reuses samples for neighboring columns with the same coarse angle. A useful next experiment would compare it with a generator that projects ramp edges and emits runs of road tiles, preserving wall occlusion, road markings and the existing sampled silhouette.
+
+## What to open
+
+- `candidate/output/game/night-shift-v5.d64` is the experimental disk. It uses the v5 filename because the original build and tests expect that path.
+- `baseline/output/game/night-shift-v5.d64` is the rebuilt, unmodified v5 control. Its SHA-256 digest matches the disk built in the earlier visibility study.
+- `reuse.patch` shows every change to the two source files. The patch is already applied in `candidate/`.
+- `views.csv` records the inputs, cycle counts and output digest for each paired frame. `results.txt` contains the group summaries and build hashes.
+
+## How it works
+
+The lens advances by one or two angle units per column. The wall walker rounds directions to small integer vectors. Sometimes adjacent rays have identical vector components, both step signs and the same visibility-cache sector. At one camera position those inputs identify the same wall query. The cache sector matters because the shortcut and the ordinary map walk can disagree on a window bay.
+
+The builder compares each possible ray with the rays one and two angular units behind it. It packs the two answers into unused high bits of the horizontal magnitude table. A 40-byte table chooses which bit applies to each column. Column zero always traces a fresh ray. On a hit, the renderer keeps the raw wall result and computes the new column’s perspective correction, window coverage, curb and terrain. The ramp uses the current ray angle even when the wall hit repeats.
+
+The change occupies 22 extra code bytes and 40 bytes at $0F60–$0F87. The packed program grows from 27,722 to 27,887 bytes. The build script’s original free-space printout omits this manually placed table. The assembler checks for collisions.
+
+## Reproduce
+
+From this directory, use Python 3.12 in a fresh environment. The measured run used Python 3.12.16, py65 1.2.0, NumPy 2.3.5 and Pillow 13.0.0. Keep Python assertions enabled.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements-measured.txt
+sh build.sh
+python3 check_oracle.py
+python3 bench.py
+```
+
+The build runs the existing storefront tests on each version. These enter the ray routine directly and check single-ray behavior. The benchmark exercises the shortcut by running consecutive complete render loops. It rewrites `views.csv` and prints a fresh summary to the terminal.
+
+## What was checked
+
+The negative control in `check_oracle.py` forces all visibility lookups to miss in a separate copy of v5. At the first view all 40 depths still agree while screen cells (0, 7), (0, 8), (0, 10) and (0, 11) change, using zero-based coordinates. This is why the comparison uses the unmodified disk as its reference.
+
+The harness verifies the lookup flags for all 256 raw heading values and all 40 columns. The v5 camera uses 64 headings. Across those headings, 864 of 2,560 column slots can reuse a hit, with 12 to 16 per view. This count is independent of the camera location for the current lens, direction tables and cache design.
+
+Each disk boots through its own loader. The benchmark runs 384 injected views in sequence, retaining double-buffer and sprite-cache history. There are four 64-heading turns, 64 samples with abrupt reversals, and a 64-position drive along the ramp. The first sample targets the known window discrepancy at camera (101, 47), heading 156. The simulation inputs are prescribed. These synthetic cases include repeats and jumps. A recorded play session would be a separate test.
+
+The baseline defines the expected appearance. Each iteration compares the wall side, distance to plane, material, bay, raw distance, corrected depth and angle at all 40 columns. It also compares both screen matrices, color memory and staging buffer, depth array, selected state and actor data, sprite buffers and final display register bytes. The CSV hash covers those comparisons in the order given by `Build.frame`. A replacement renderer with a different internal representation would need only the observable checks and any state consumed downstream.
+
+## Reading the numbers
+
+Times are nominal CPU cycles reported by py65 for a single main loop, including snapshot, camera, geometry, road paint, actors and presentation. The geometry subgroups add up to the geometry total. They include preparation and background clearing, wall hits with column advance and depth correction, window projection, bounds and curbs, drawing, and terrain. Means and percentiles weight each sampled view equally. The 95th percentile uses nearest rank.
+
+The `base_` columns are stock v5. The `test_` columns are the candidate. The `off_` columns use the same candidate code and addresses with the 40 mask bytes zeroed at boot. This last comparison isolates reuse while retaining its lookup cost and code layout.
+
+The CPU harness has no running video chip, live interrupts, joystick timing or raster capture. Equality in emulated memory cannot establish visual equivalence during scanout. These are development views on one map. No held-out street, real hardware, VICE timing, AI-versus-conventional search comparison or novelty claim is included.

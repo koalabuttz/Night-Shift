@@ -105,6 +105,22 @@ for k in sorted((k for k in T if k not in loc),key=lambda k:-len(T[k])):
 for key,(main,offs,shift) in pointers.items():T[key]=blob((loc[main]+x)>>shift for x in offs)
 for k in T:
     src+=f'\n.org ${loc[k]:04x}\n{k}: .asset {k}\n'
+# Pack reuse flags after precalc has finished with the raw direction table.
+# The renderer steps by one or two angle units between adjacent columns.
+def wall_query(a):
+    return (a//16, T['absXX'][a], T['absYY'][a], T['stepXX'][a], T['stepYY'][a])
+lens = T['rayoff']
+deltas = [(b-a)%256 for a,b in zip(lens, lens[1:])]
+assert len(lens)==40 and set(deltas)<={1,2} and max(T['absXX'])<16
+def flagged(a):
+    v=T['absXX'][a]
+    for step,mask in [(1,128),(2,64)]:
+        if wall_query(a) == wall_query((a-step)%256):
+            v |= mask
+    return v
+T['absXX'] = bytes(flagged(a) for a in range(256))
+# 40 bytes in unallocated space below the executable. Assembly rejects overlap.
+src += '\n.org $0f60\nreuse_mask: .byte ' + ','.join(map(str, [0]+[128 if d==1 else 64 for d in deltas])) + '\n'
 mem,sy,end=assemble(src,T,D)
 print('code end',hex(sy['present']),'end',hex(end),'unused',[(b-a) for a,b in regions])
 # LZ stream is decoded backwards by a BASIC-compatible self-extractor.

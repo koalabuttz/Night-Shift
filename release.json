@@ -1,8 +1,8 @@
 {
-  "id": "v5",
-  "name": "Visibility cache",
+  "id": "v5-ray-reuse",
+  "name": "Ray Reuse",
   "sha256": {
-    "d64": "8703933c6f781e51236c5a9aae3e865c45b633267c36cea9baee97418cd1123c",
-    "prg": "566937cab70ad2f4b1195b218acbe4bc9dd38380fc5aab0d12e7212ada9262e7"
+    "d64": "638376c62b88ab3e0077650dc88ec5fba676c429a08b3b3670657f6ee54de2fc",
+    "prg": "ce7d43bafa8e34cfb9492310b2e5abaf72f91ddd22e54ffb35f39664fde0065f"
   }
 }
