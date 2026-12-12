@@ -7,7 +7,7 @@ from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 import csv
 
-builds=('baseline','compiled','glow')
+builds=('baseline','glow','fine')
 metrics='snapshot camera geometry paint actors present loop'.split()
 
 def measure(name):
@@ -42,14 +42,14 @@ def compare():
         vs=[fn([r[name+'_'+metric] for r in subset]) for name in builds]
         a,b,c=vs
         print(f'{title:14s} {len(subset):4d} {a:10.1f} {b:10.1f} {c:10.1f}   {100*(1-c/a):6.2f}%   {100*(c/b-1):6.2f}%')
-    print('Nominal cycles   N         v5   Compiler  Afterglow   Saved/v5   Added/compiler')
+    print('Nominal cycles   N         v5   Afterglow      Prism   Saved/v5   Added/Afterglow')
     stats('Mean loop',rows)
     stats('P95 loop',rows,fn=lambda x:sorted(x)[ceil(.95*len(x))-1])
     stats('Max loop',rows,fn=max)
     for group in dict.fromkeys(r['group'] for r in rows):
         stats(group,[r for r in rows if r['group']==group])
     for metric in metrics[:-1]:stats(metric,rows,metric)
-    print('Full loops beating stock v5',sum(r['glow_loop']<r['baseline_loop'] for r in rows))
-    print('Smallest paired saving', min(r['baseline_loop']-r['glow_loop'] for r in rows))
+    print('Full loops beating stock v5',sum(r['fine_loop']<r['baseline_loop'] for r in rows))
+    print('Smallest paired saving', min(r['baseline_loop']-r['fine_loop'] for r in rows))
     print('Matched all checked wall, camera, sprite placement and simulation data.')
 if __name__=='__main__':compare()

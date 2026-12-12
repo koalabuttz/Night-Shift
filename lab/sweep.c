@@ -8,7 +8,7 @@
 
 typedef uint8_t byte;
 typedef uint16_t addr;
-typedef struct { addr start,stop,sx,sy,sycam,sdrive,city,wallz,camx,camy,eye,angle; byte m[65536]; } Build;
+typedef struct { addr start,stop,sx,sy,sycam,sdrive,city,wallz,camx,camy,eye,angle,syaw; byte m[65536]; } Build;
 static Build base,test;
 #define B(z) ((byte)(z))
 #define next() (m[pc++])
@@ -26,7 +26,7 @@ static void compute(Build *b,int px,int py,int heading,int driving,byte *out){
     addr pc=b->start,q;
     int u;
     int8_t delta;
-    m[b->sx]=px; m[b->sy]=py; m[b->sycam]=heading; m[b->sdrive]=driving;
+    m[b->sx]=px; m[b->sy]=py; m[b->sycam]=heading; m[b->syaw]=heading; m[b->sdrive]=driving;
     memset(m+0x4400,0xa5,1000);
     memset(m+0x5800,0x5a,1000);
     int budget=180000;
@@ -64,7 +64,7 @@ int main(int argc,char **argv){
     assert(argc==4);
     int id=atoi(argv[1]),parts=atoi(argv[2]),limit=atoi(argv[3]);
     load(&base,"baseline","baseline.probes");
-    load(&test,"glow","glow.probes");
+    load(&test,"fine","fine.probes");
     assert(memcmp(base.m+base.city,test.m+test.city,256)==0);
     byte ref[2044],out[2044]; int n=0,points=0;
     for(int py=0;py<128;py++)for(int px=0;px<128;px++){
@@ -77,6 +77,7 @@ int main(int argc,char **argv){
                 fprintf(stderr,"Mismatch at player (%d,%d) heading %d mode %d, camera (%u,%u) eye %u, index %d, v5 %u, compiled %u\n",
                         px,py,h,d,ref[2040],ref[2041],ref[2042],j,ref[j],out[j]);return 3;
             }
+            for (int i=0;i<1000;i++) if (out[i]>=216) assert(out[i]==216+i%40);
             n++;
         }
     }

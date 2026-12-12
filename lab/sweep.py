@@ -62,13 +62,13 @@ def prepare(name, folder):
     stop=start+9
     assert all(b.m[start+3*i]==0x20 and b.cpu.WordAt(start+3*i+1)==s[k]
                for i,k in enumerate(['camera','geometry','roadpaint','actors']))
-    params=[start,stop]+[s[k] for k in ('sx','sy','sycam','sdrive','city','wallz','camx','camy','eye','angle')]
-    (folder/name).write_bytes(struct.pack('<12H',*params)+b.m)
+    params=[start,stop]+[s[k] for k in ('sx','sy','sycam','sdrive','city','wallz','camx','camy','eye','angle','syaw')]
+    (folder/name).write_bytes(struct.pack('<13H',*params)+b.m)
     # Independently run the first 32 views through py65 as interpreter checks.
     with (folder/(name+'.probes')).open('wb') as out:
         for j in range(32):
             x,y,h,d=(95,39,156,1) if j==0 else (32+j*2,100,4*((j*13)%64),j%2)
-            for field,value in zip(('sx','sy','sycam','sdrive'),(x,y,h,d)):
+            for field,value in zip(('sx','sy','sycam','sdrive','syaw'),(x,y,h,d,h)):
                 b.m[s[field]]=value
             b.m[0x4400:0x4400+1000]=bytes([0xa5])*1000
             b.m[0x5800:0x5800+1000]=bytes([0x5a])*1000
@@ -82,7 +82,7 @@ def run(jobs,limit):
         d=Path(tmp)
         (d/'opcodes.inc').write_text(opcodes())
         subprocess.run(['cc','-O3','-std=c11','-I',d,ROOT/'sweep.c','-o',d/'sweep'],check=True)
-        for name in ('baseline','glow'):
+        for name in ('baseline','fine'):
             prepare(name,d)
         def worker(k):
             return int(subprocess.check_output([d/'sweep',str(k),str(jobs),str(limit)],cwd=d))
@@ -90,6 +90,7 @@ def run(jobs,limit):
             counts=list(pool.map(worker,range(jobs)))
         print('py65 cross-checks passed, 32 per build.')
         print('Matched',sum(counts),'camera states and depth arrays after road paint across',jobs,'partitions.')
+        print("All visible dynamic glyph indices corresponded to their own screen columns.")
         if not limit:
             assert sum(counts)==7904*64*2
 

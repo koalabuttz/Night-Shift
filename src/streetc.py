@@ -156,7 +156,7 @@ def compositor(T,D,src):
             f'sta ${0x5800+j*40:04x},x']
     a+=['skyentry0:','nosky:', 'ldx bot','cpx #24','bne yes_road','jmp noground','yes_road:','lda streetlo-9,x','sta downjmp+1','lda streethi-9,x','sta downjmp+2',
         'lda angle','lsr','clc','adc column','and #7','ora wetrow,x',
-        'ldx wetphase','beq dimreflection','ora #8','tax','ldy #1','lda (paintptr),y','bne paintwet',
+        'ldx wetphase','beq dimreflection','ora #8','tax','ldy #1','lda (paintptr),y','ora #8','bne paintwet',
         'dimreflection:','tax','lda #14','paintwet:','sta laneshine','txa','tay','ldx column','downjmp: jmp $ffff']
     for j in range(10,25):
         a += [f'streetentry{j-1}:', f'lda rain{j},y',f'sta ${0x4400+j*40:04x},x', 'lda laneshine',f'sta ${0x5800+j*40:04x},x']

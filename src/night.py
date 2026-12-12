@@ -21,7 +21,8 @@ def install_art(T):
                         for x in range(0,48,12))
     T['nearcars']=b''.join(sprites(a) for a in (0,1,2,-2,-1))
     T['actorcolors'] = bytes([10,14,3,10,7,3])
-    T['roadcolor'] = bytes([15,11,15,14,9,15,11,12])
+    T['roadcolor'] = bytes([7,11,15,14,9,7,11,12])
+    T['roadglyph'] = bytes([93,80,88,94,88,94,29,30])
     T['bgcolors'] = bytes([8,14,14,12,12,12,12,14,14]+[14]*16)
     T['facadeink'] = bytes([8,11,12,15,11,12,11,8,8])
     T['facadebank'] = bytes([0,0,11,11,0,11,0,0,0])
@@ -30,7 +31,7 @@ def install_art(T):
     T['heights'] = bytes([0,8,13,18,6,10,8,13,8])
     T['elev'] = bytes(min(124,round(h*88/max(d,1))) for h in range(16) for d in range(128))
     # Character codes are consumed only once, including generated curb shapes.
-    codes = [c for c in range(1,256) if c not in (29,30,59,60,80,84,88,89,90,93,94)]+[0]
+    codes = [c for c in range(1,216) if c not in (29,30,59,60,80,84,88,89,90,93,94)]+[0]
     low,hi=bytearray(512),[bytes(8)]*192
     curb_tiles(T,codes,low,hi,pack_tile)
     glyphs=bytearray(low+b''.join(hi))
@@ -61,7 +62,7 @@ def install_art(T):
     for side in range(2):
         for q in range(4):
             n=2*q
-            roof.append(take((['3333']*n+['0000','2222' if side else '1111','0000','1111']+['0000']*8)[:8]))
+            roof.append(0)
             base.append(take((['0000']*max(n-1,0)+(['3333'] if n else [])+['0000','0000','1111','1111']+['1111']*8)[:8]))
     T['roofedge']=bytes(roof)
     T['baseedge']=bytes(base)
@@ -74,14 +75,14 @@ def install_art(T):
     setcode(90,'1111 0000 0000 0000 0000 0000 0010 0000')
     setcode(84,'0000 0000 0100 0000 0000 0000 0000 0000')
     setcode(88,'1111 1331 1331 1331 0000 0000 0000 0000')
-    setcode(89,'0000 0000 0030 0030 0000 0000 0000 0000')
-    setcode(93,'0000 0000 0030 0030 0030 0030 0000 0000')
-    setcode(94,'0000 0000 0000 0333 0111 0000 0000 0000')
-    T['lanetiles']=bytes(take(z) for z in [
-        '0130 0130 0130 0130 0130 0130 0130 0130',
-        '3000 3000 1300 0300 0030 0030 0013 0003',
-        '0003 0003 0031 0030 0300 0300 3100 3000',
-        '0000 0000 3333 1111 0000 0000 0000 0000'])
+    # Centerlines use eight independent bits in a character.
+    def hires(tile):
+        return [[(v>>q)&3 for q in (6,4,2,0)] for v in tile]
+    setcode(89,hires([0,0,8,8,0,0,0,0]))
+    setcode(93,hires([0,0,24,24,24,24,0,0]))
+    setcode(94,hires([0,0,0,126,0,0,0,0]))
+    import stripe
+    stripe.atlas(T,take)
     T['zebratile']=bytes(take(z) for z in [
         '0000 0000 0330 0330 0110 0000 0000 0000',
         '0000 0033 0033 0333 0333 0333 3333 1111',
@@ -90,65 +91,66 @@ def install_art(T):
     asphalt(T,take)
     from marquee import compile_signs
     compile_signs(T,codes,glyphs,take)
+    from light import lamps
+    lamps(T,take)
     print('Tiles available for sky',len(codes))
     sky(T,glyphs,codes)
+    # The all-ink cell in the disk of the sun needs its own index so it
+    # need never share its color with a patch of violet sky.
+    for j in range(6):
+        data=bytearray(T['pano'+str(j)])
+        for x in range(17,23):
+            k=data[x]
+            if T['skycolor'+str(j)][x]==15 and glyphs[k*8:k*8+8]==b'\xff'*8:
+                data[x]=84
+        T['pano'+str(j)]=bytes(data)
+    glyphs[84*8:85*8]=bytes([255]*8)
     T['glyphs']=bytes(glyphs)
 
 def panes(T,take):
     horizontal=[(l,r) for l in range(4) for r in range(l+1,5)]
     vertical=[(a,b) for a in (0,2,6) for b in (2,6,8) if a<b]
-    masonry=take('0000 0000 0000 0000 0000 0000 0000 0000')
-    beam=take('0000 0000 0000 1111 0000 0000 0000 0000')
-    stripe=take('0000 1111 3333 0000 0000 0000 0000 0000')
+    def mono(bits):
+        # Convert pairs of high-resolution dots back into packed byte units.
+        return take([[(b>>q)&3 for q in (6,4,2,0)] for b in bits])
+    plain=mono([0]*8)
+    line=mono([0,0,0,0xff,0,0,0,0])
+    accent=mono([0,0,0xff,0,0x81,0,0,0])
     frames=[]
-    for shape in [None]+horizontal:
-        row=[masonry]*8
-        row[7]=beam
-        if shape:
-            l,r=shape
-            for idx,(a,b) in enumerate(vertical,1):
-                wall=np.zeros((8,4),dtype=int)
-                wall[a:b,l:r]=1
-                # Illuminated blind and reflection in the dark half of the glass
-                wall[a,l:r]=3
-                if b-a>=4:
-                    wall[a+1,l:r]=3
-                    wall[b-1,l:r]=0
-                    if l>0 and r-l>1:wall[a+2:b-1,l]=1
-                    if r-l>1 and r<4:wall[a+2:b-1,r-1]=0
-                if b-a>=6:
-                    wall[a+3,l:r]=0
-                    wall[b-2,l:r]=3
-                if b<8:wall[b,l:r]=0
-                row[idx]=take(wall)
-        frames+=row+row[:7]+[stripe]
-    # A second material uses a dentil course and split windows. Only
-    # the common center and outer-edge shapes require additional slots.
-    second=frames.copy()
-    cornice=take('0010 0000 0000 0000 0010 0000 0000 0000')
-    edging=take('0000 0000 0000 1111 2222 0000 0000 0000')
-    for j,shape in enumerate([None]+horizontal):
-        for flip in (0,8):
-            ix=j*16+flip
-            second[ix]=cornice
-            second[ix+7]=edging if not flip else beam
-            if not shape:continue
-            l,r=shape
-            if r-l<3:continue
-            for k,(a,b) in enumerate(vertical,1):
-                wall=np.zeros((8,4),dtype=int)
-                wall[a:b,l:r]=1
-                wall[a:b,l:r:2]=3
-                if b-a>=4:
-                    wall[b-1,l:r]=0
-                    wall[a,l:r]=1
-                if b-a>=6:
-                    wall[a+3,l:r]=0
-                    wall[a+4,l:r]=1
-                second[ix+k]=take(wall)
-    T['paneglyphs']=bytes(frames+second)
-    T['leftinset']=bytes([0,1,1,2,1,2,1])
-    T['rightinset']=bytes([0,6,7,6,7,6,7])
+    bricks=mono([0x80,0x80,0x90,0x80,0,0x80,0x80,0])
+    ribs=mono([0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80])
+    for bank in range(2):
+        for shape in [None]+horizontal:
+            row=[plain]*8
+            row[7]=accent if bank else line
+            if not shape:row=[ribs if bank else bricks]*8
+            if shape:
+                l,r=shape
+                for idx,(a,b) in enumerate(vertical,1):
+                    u,v=2*l,2*r
+                    # Recessed frames. Preserve the horizontal edges on
+                    # partial panes and leave the glass itself dark.
+                    mask=sum(1<<(7-x) for x in range(u,v)) & 0x7e
+                    bits=[0]*8
+                    if b-a==2:
+                        bits[a]=mask
+                    elif mask==0x7e and bank:
+                        for y in range(a,b):
+                            bits[y]=0x66 if y%4!=3 else 0
+                    else:
+                        for y in range(a,b):
+                            bits[y]=mask & 0x42
+                        if a>0:bits[a]=mask
+                        if b<8:bits[b-1]=mask
+                        if mask==0x7e and b-a>=6:
+                            bits[a+1]=0x46
+                            bits[a+2]=0x4a
+                            if a==0:bits[0]=0x7e
+                    row[idx]=mono(bits)
+            frames+=row+row[:7]+[accent if not bank else line]
+    T['paneglyphs']=bytes(frames)
+    T['leftinset']=bytes([0,1,1,1,1,1,1])
+    T['rightinset']=bytes([0,7,7,6,7,6,7])
     T['xshape']=bytes(0 if a>=b else 1+horizontal.index((a,b)) for a in range(5) for b in range(5))
     # Colours are keyed to world floor parity, wall plane and bay. The row
     # lookup is reconstructed by the same vertical projection as the windows.
@@ -157,8 +159,9 @@ def panes(T,take):
     pairs += [(b,a) for a,b in pairs]
     unique=list(dict.fromkeys(pairs))
     T['pcoffsets']=[16*unique.index(p) for p in pairs]
-    T['panecolors']=bytes(v+8 for a,b in unique for v in [a]*8+[b]*8)
-    styles=[(0,)*8,(1,2,3,1,10,14,11,12),(8,12,13,14,13,4,8,5),
+    T['panecolors']=bytes(v for a,b in unique for v in [6]+[a]*6+[6]+[6]+[b]*6+[4])
+    T['blueink']=bytes([6]*16)
+    styles=[(0,)*8,(1,3,4,1,10,14,3,12),(8,12,13,14,13,4,8,5),
             (1,3,0,4,5,4,6,0),(1,1,10,2,3,2,4,1),(13,7,6,4,5,12,4,9),(2,11,2,1,10,2,2,1)]
     T['baystyles']=bytes(v for seq in styles for v in seq)
     depths=[2,3,4,5,6,7,8,9,10,12,14,16,19,22,26,31,37,45,54,66,82]
@@ -182,24 +185,24 @@ def asphalt(T,take):
     rng=Random(661)
     ripples=[]
     for level in range(4):
-        for k in range(8):
+        for k in range(4):
             tile=np.zeros((8,4),dtype=int)
-            for _ in range([0,1,2,3][level]):
+            for _ in range([0,1,1,2][level]):
                 y=rng.randrange(8);x=rng.randrange(4)
                 tile[y,x:x+rng.choice((1,2,2,3,4))]=1
             for j in range([0,0,1,2][level]):
                 y=(k*3+2+j*3)%8
                 a=rng.randrange(3)
-                tile[y,a:a+rng.randrange(1,5)]=3
+                tile[y,a:a+rng.randrange(1,4)]=3
                 if level>2 and j==0:
                     tile[(y+1)%8,a:a+1]=3
-            if not level and k<5:tile[rng.randrange(8),rng.randrange(4)]=1
+            if not level and k<2:tile[rng.randrange(8),rng.randrange(4)]=1
             ripples.append(take(tile))
     # Five pools of streaks, moved down the screen with the wall foot.
     # Eight phases on plain columns and another eight beneath a pane.
     # The deck's eight unrolled probes can share the road textures.
     T['decklight']=bytes([7,21,18,2,11,30,4,25])
-    T['wetdeck']=bytes(ripples[Random(316+i).choice((1,3,5,7,9,11,12,13,15,16,19))] for i in range(32))
+    T['wetdeck']=bytes(ripples[Random(316+i).choice((1,2,3,4,5,6,7,8,10))] for i in range(32))
     T['wetrow']=bytes(min(4,max(0,r-10))*16 for r in range(25))
     for r in range(10,25):
         rows=[]
@@ -208,9 +211,9 @@ def asphalt(T,take):
                 for k in range(8):
                     p=r-b
                     energy=abs(p-(b-9)*.65)
-                    if not window: level=rng.choice([0,0,1,1,1])
+                    if not window: level=rng.choice([0,0,0,1,1])
                     elif energy<2.4: level=rng.choice([2,3,3])
-                    elif energy<6:level=rng.choice([1,2,2,3])
-                    else:level=rng.choice([0,1,1,2,2])
-                    rows.append(ripples[level*8+rng.randrange(8)])
+                    elif energy<6:level=rng.choice([1,2,2,2])
+                    else:level=rng.choice([0,0,1,1,2])
+                    rows.append(ripples[level*4+rng.randrange(4)])
         T[f'rain{r}']=bytes(rows)

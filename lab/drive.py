@@ -8,7 +8,8 @@ def route():
     return [0]*12+[1]*82+[5]*13+[1]*54+[5]*12+[1]*67+[5]*13+[1]*55+[5]*13+[1]*9+[2]*28+[0]*8
 
 def lap(name,write=True):
-    b=Build(name)
+    b=Build('fine' if name=='forced' else name)
+    prism = 'stagechars' in b.s
     m,c,s=b.m,b.cpu,b.s
     m[s['rate']]=50
     folder=Path('frames')/name
@@ -22,9 +23,19 @@ def lap(name,write=True):
             b.until(s['mainloop'])
         assert b.read('ticks')==(i+1)%256
         if i%3!=2:continue
+        if name=='forced':
+            m[s['lastmask']:s['lastmask']+40]=bytes([255])*40
         t=c.processorCycles
         c.step()
+        if prism:
+            b.until(s['actors'])
+            begin=s['stagechars']
+            edges=m[begin:begin+320]
+            b.until(s['present'])
+            assert edges==m[begin:begin+320], 'Actor touched staging area'
         b.until(s['mainloop'])
+        if prism:
+            assert edges==m[0x4ec0:0x5000], 'Staging mismatch'
         state={k:b.read(k) for k in ('px','py','yaw','cyaw','driving','speed','ticks','camx','camy','angle','eye','copx','copyy','copdir')}
         state.update(i=i+1,joy=button,cycles=c.processorCycles-t)
         logs.append(state)
@@ -38,4 +49,4 @@ def lap(name,write=True):
 
 if __name__=='__main__':
     import sys
-    lap(sys.argv[1] if len(sys.argv)>1 else 'glow')
+    lap(sys.argv[1] if len(sys.argv)>1 else 'fine')

@@ -1,7 +1,7 @@
-# Night Shift · Afterglow
+# Night Shift · Prism
 
-**Build 08 · afterglow**  
-Light the skyline and bring neon reflections to the street.
+**Build 09 · prism**  
+Refine roof silhouettes, lane detail and dynamic lighting.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

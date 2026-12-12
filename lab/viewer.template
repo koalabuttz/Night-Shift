@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Shift · Prism | WYŁOM Research</title>
+<style>
+:root{color-scheme:dark;background:#0a0911;color:#faf5ff;font:14px/1.45 ui-monospace,"DejaVu Sans Mono",monospace;--mint:#84e5d2;--rose:#ffa2be;--dim:#b6afc9;--edge:#373446}
+*{box-sizing:border-box}body{margin:0}main{width:min(960px,96%,max(640px,(100svh - 340px)*1.6));margin:clamp(16px,3.25vh,50px) auto 24px}
+header,.strip,.buttons,.title,.scope,.transport{display:flex;align-items:center;gap:10px}header,.strip,.scope{justify-content:space-between}header{margin-bottom:17px}
+.title{gap:15px}.sig{display:inline-flex;flex-direction:column;gap:3px;transform:skew(-17deg);margin-left:6px}.sig i{width:30px;height:5px;background:#edf171}.sig i:nth-child(2){background:var(--rose)}.sig i:nth-child(3){background:#a894ff}.sig i:last-child{background:#7269d7}
+h1{font:bold italic clamp(20px,3vw,32px)/1.1 system-ui,sans-serif;letter-spacing:-.05em;margin:0;text-transform:uppercase}
+small,output{color:var(--dim);font-size:12px;letter-spacing:.055em}small{display:block}
+button{padding:9px 15px;background:#16141f;border:1px solid var(--edge);font:inherit;color:#d7d3e8;cursor:pointer;min-height:42px;border-radius:4px;white-space:nowrap}
+button:hover{border-color:var(--mint);color:#fff}button:focus-visible,canvas:focus-visible{outline:2px solid white;outline-offset:2px}
+button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#102827}
+#old[aria-pressed=true]{color:#fcb7ce;border-color:#fcb7ce;background:#31202c}
+#play{background:var(--mint);border:1px solid var(--mint);color:#050e14;min-width:87px;font-weight:bold}
+.buttons{gap:5px}.strip{margin:14px 0 10px}.strip button{font-size:13px}
+.view{position:relative;background:black;box-shadow:0 0 0 1px #403455;overflow:hidden}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none;user-select:none}
+.transport{margin-top:13px}input{accent-color:var(--rose);margin:0 3px;flex:1;width:10%;height:36px;cursor:pointer}
+#frame{min-width:86px;text-align:right;color:#fbf8ff;font-size:13px;white-space:nowrap}
+.scope{border-top:1px solid var(--edge);margin-top:18px;padding-top:14px}#desc{color:#e4dbf6;min-height:2.9em;letter-spacing:-.02em;margin:10px 0 18px}
+footer{color:var(--dim);font-size:12px;display:flex;justify-content:space-between;gap:12px}
+#brand{text-align:right}.step{padding:6px 12px;font-size:17px}
+@media(max-width:590px){body{font-size:13px}main{width:93%;margin-top:20px}header{margin-bottom:18px}small{font-size:10px}.sig i{height:4px;width:22px}.title{gap:10px}button,.strip button{padding:7px 10px;font-size:12px}.buttons,.transport{gap:4px}.step{font-size:15px;width:34px}#play{min-width:64px}#frame{font-size:11px;min-width:70px}.scope{flex-direction:column;align-items:start;gap:8px}.scope .buttons{display:grid;width:100%;grid-template-columns:repeat(4,1fr)}.scope button{padding:6px 1px}footer{flex-direction:column;gap:6px}#desc{min-height:4.35em}.strip{gap:4px}}
+@media(max-width:380px){.strip button{padding:7px 6px}#brand{letter-spacing:0}.title{gap:6px}.sig{display:none}}
+</style>
+<main>
+<header><div class="title"><span class="sig" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>Night Shift</h1></div>
+<small id="brand">WYŁOM RESEARCH<br>COMMODORE 64</small></header>
+<div class="strip">
+<div class="buttons" aria-label="Build comparison" role="group"><button id="old">Afterglow</button><button id="split">Split</button><button id="new">Prism</button></div>
+<div class="buttons" aria-label="Zoom" role="group"><button id="z1">1×</button><button id="z2">2×</button><button id="z4">4×</button></div>
+</div>
+<div class="view"><canvas width="960" height="600" role="img" aria-label="Night Shift drive. Drag the divider in Split or drag a magnified view to pan."></canvas></div>
+<div class="transport"><button id="play">Play</button><button id="prev" class="step" aria-label="Previous sample">‹</button><button id="next" class="step" aria-label="Next sample">›</button><input type="range" min="0" max="121" value="0" aria-label="Sample" id="range"><output id="frame">001 / 122</output></div>
+<div class="scope"><small>INSPECT</small><div class="buttons" aria-label="Scene" role="group"><button id="drive">Drive</button><button id="hotel">Hotel</button><button id="corner">Corner</button><button id="beam">Headlights</button></div></div>
+<p id="desc" aria-live="polite"></p>
+<footer><span>320 × 200 · RAM reconstruction · Fixed playback speed</span><span id="help">Drag in Split to compare.</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+const files=/*DATA*/
+let scenes=files.map(url=>{let img=new Image();img.src=url;return img})
+let ready=false, mode='new',scene='drive',index=0,zoom=1,cx=160,cy=100,divider=0.5,clock=null,direction=1
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
+const active=(ids,id)=>ids.forEach(k=>$(k).setAttribute('aria-pressed',k===id))
+function refresh(){
+ const lamps=scene==='beam', maximum=lamps?20:121
+ index=clamp(index,0,maximum)
+ const w=320/zoom,h=200/zoom
+ cx=clamp(cx,w/2,320-w/2);cy=clamp(cy,h/2,200-h/2)
+ const n=lamps?index+122:index
+ const u=n%12*320+Math.round(cx-w/2),v=Math.floor(n/12)*200+Math.round(cy-h/2)
+ ctx.imageSmoothingEnabled=false
+ let pos=Math.round(divider*960)
+ if(ready){
+   const paint=i=>ctx.drawImage(scenes[i],u,v,w,h,0,0,960,600)
+   paint(mode==='old'?0:1)
+   if(mode==='split'){
+     ctx.save();ctx.beginPath();ctx.rect(0,0,pos,600);ctx.clip();paint(0);ctx.restore()
+     ctx.fillStyle='#fff8ed';ctx.fillRect(pos-1,0,3,600)
+     ctx.fillStyle='#fff8ed';ctx.beginPath();ctx.arc(pos,300,15,0,Math.PI*2);ctx.fill()
+     ctx.fillStyle='#11111a';ctx.fillRect(pos-5,293,3,14);ctx.fillRect(pos+2,293,3,14)
+   }
+ }
+ $('range').max=maximum;$('range').value=index
+ $('frame').textContent=lamps?(index===10?'CENTER':(index<10?'LEFT ':'RIGHT ')+Math.abs(index-10)):String(index+1).padStart(3,'0')+' / 122'
+ active(['old','split','new'],mode);active(['drive','hotel','corner','beam'],scene);active(['z1','z2','z4'],'z'+zoom)
+ canvas.style.cursor=mode==='split'?'ew-resize':zoom>1?'move':'zoom-in'
+ $('help').textContent=mode==='split'?'Afterglow on left · Prism on right':zoom>1?'Drag to pan.':'Tap the scene to zoom in.'
+}
+function stop(){clearInterval(clock);clock=null;$('play').textContent='Play'}
+function start(){
+ if(clock!==null){stop();return}
+ $('play').textContent='Pause'
+ clock=setInterval(()=>{
+ if(scene==='beam'){if(index===20)direction=-1;else if(index===0)direction=1;index+=direction}
+ else index=(index+1)%122
+ refresh()
+ },120)
+}
+const presets={
+ drive:[0,1,160,100,'Both builds follow the same joystick inputs. Switch between them at any frame or drag the divider in Split.'],
+ hotel:[0,2,80,50,'Follow the roof from the upper left down toward the sun. Each screen column has a roof tile that can change by a single scanline.'],
+ corner:[34,2,196,50,'Look above the BAR sign. The two faces of the building meet at a ridge, and the far windows get shorter as the wall recedes.'],
+ beam:[10,2,160,100,'This study holds the camera still. Move the slider to steer the car and watch the two pools of light cross the wet road.']
+}
+function select(key){
+ stop(); scene=key;mode='new';divider=.5;direction=1
+ let p=presets[key];[index,zoom,cx,cy]=p;$('desc').textContent=p[4];refresh()
+}
+for(let k in presets)$(k).onclick=()=>select(k)
+for(let k of ['old','split','new'])$(k).onclick=()=>{mode=k;refresh()}
+for(let z of [1,2,4])$('z'+z).onclick=()=>{zoom=z;refresh()}
+$('play').onclick=start
+function step(n){stop();index+=n;refresh()}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+$('range').oninput=e=>{stop();index=+e.target.value;refresh()}
+let drag
+function move(e){
+ if(!drag)return
+ const r=canvas.getBoundingClientRect()
+ if(mode==='split')divider=clamp((e.clientX-r.left)/r.width,.02,.98)
+ else if(zoom>1){
+  cx=drag[2]-(e.clientX-drag[0])*320/zoom/r.width;cy=drag[3]-(e.clientY-drag[1])*200/zoom/r.height
+ }
+ refresh()
+}
+canvas.onpointerdown=e=>{
+ const r=canvas.getBoundingClientRect()
+ if(mode!=='split'&&zoom===1){cx=(e.clientX-r.left)*320/r.width;cy=(e.clientY-r.top)*200/r.height;zoom=2;refresh();return}
+ canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,cx,cy];move(e)
+}
+canvas.onpointermove=move;canvas.onlostpointercapture=()=>drag=null
+window.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();start()}
+ if(['a','b','s'].includes(e.key)){mode=({a:'old',b:'new',s:'split'})[e.key];refresh()}
+})
+select('drive')
+Promise.all(scenes.map(i=>i.decode())).then(()=>{ready=true;refresh()}).catch(()=>{$('desc').textContent='Image loading failed. Open the downloaded HTML file in a browser.'})
+</script></html>

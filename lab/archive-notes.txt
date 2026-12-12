@@ -1,67 +1,71 @@
-# Night Shift · Afterglow
+# Night Shift  /  Prism
 
-A native Commodore 64 build of Night Shift. Take the coupe past the hotel and the café, turn under the striped sun and cross the raised road. The city, movement, camera and wall depths come from v5. Afterglow spends some of the Street Compiler's CPU savings on a new picture.
+A native Commodore 64 experiment from WYŁOM Research. The question for this build was how much detail we could put *inside* a character while keeping the same 40 wall samples, city, traffic and controls as v5.
 
-![Both builds at the start of the same drive](results/comparison.png)
+![Afterglow and Prism at the hotel](results/comparison.png)
 
-## Play
+## Try it
 
-Mount `glow/output/game/night-shift-v5.d64`, enter `LOAD"*",8,1` and then `RUN`. Use a joystick in port 2. Up accelerates, down brakes or reverses, and left and right steer. Fire leaves the car or re-enters it when nearby. While walking, up and down move you forward and back.
+Mount [the Prism disk](fine/output/game/night-shift-v5.d64) as device 8, type `LOAD"*",8,1` and enter `RUN` after loading. Use a joystick in port 2. Up accelerates, down brakes or reverses, and left and right steer. Fire lets you leave the car and get back in nearby. The filename inside the disk remains `NIGHT SHIFT`.
 
-The internal filename is still `NIGHT SHIFT`. The three directories retain v5's original output paths for compatibility with the loader tests. `baseline/` contains stock v5. `compiled/` contains the earlier Street Compiler build with the original art. `glow/` is Afterglow. The standalone disk supplied with this package is identical to the disk under `glow/`.
+Open [Night-Shift-Prism.html](Night-Shift-Prism.html) in a browser for the offline comparison. **Hotel** and **Corner** jump to two magnified frames. Use **Split** and drag the divider to inspect the same screen position. In either single-build view you can pan while zoomed in. The A, B and S keys select Afterglow, Prism and Split. Arrow keys step through the samples. **Headlights** switches to 21 controlled steering samples with a fixed camera. **Drive** returns to the recorded joystick run.
 
-## What the game draws
+The preview reconstructs finished frames from game memory. It plays them at a fixed rate. The disk renders the game as you move. It needs no external assets or model.
 
-- The far skyline is a 1,024-dot panorama. `sunset.py` preserves the sun's outline and the antenna motifs, then uses the most common tiles and a distance-based selection process to fit the remaining image into the character set. It shares 256 character slots with the rest of the street. The sky gets 64 of them in this build.
-- `night.py` compiles projected glass shapes for two architectural styles. The building, bay and floor control the light. Blinds and split office windows use the same projected window boundaries. The original data generator runs first and the Afterglow pass replaces the original art tables before assembly.
-- `marquee.py` builds a small alphabet for the signs. The runtime places a sign at a selected bay's projected center. A short or distant wall omits the lettering. Those thresholds can make a sign appear or disappear abruptly.
-- The street compositor uses the wall foot, window coverage and an interior light color to choose broken streaks on the asphalt. The bridge borrows the road textures. Two additional pools follow the rear lights in the straight-ahead driving pose. The reflections are stylized approximations on the character grid. They can shimmer in motion.
-- `coupe.py` draws five close poses on a 48-by-21 multicolor sample grid across four sprites. The distant police car borrows the coupe's silhouette and has a different color. The police car retains its own close art. With this sharing and the revised pedestrian art, the compressed sprite bank shrank by 2,046 bytes.
+## What changed
 
-The C64 still renders every view as you play. The host computer only builds the disk and runs the optional tests.
+- **Window frames.** In [night.py](fine/block/night.py), each window character can use all eight horizontal dots for a one-pixel border and glints. The foreground selects a single ink for each of those tiles. Other tiles keep the multicolor sunset, curb and road. Each bay uses the existing projected jambs. The compiler now chooses each column's floor bands from that column's wall scale, so a long storefront can recede across the screen.
+- **Rooflines.** [prism.py](fine/block/prism.py) derives scale from the wall plane, camera heading, screen column and distance to the plane. It uses integer log and exponential tables at runtime. The height rounds to a scanline. Five slope patterns cut the roof against the panorama behind it. Codes 216 through 255 give each column its own writable 8-byte character. The 40 main visibility rays remain in place. The edges use four multicolor samples per tile, so a few steps are still visible.
+- **Road paint.** [stripe.py](fine/block/stripe.py) tracks whether a dash enters and leaves a cell diagonally or straight. The selected one-bit pattern connects neighboring pieces at their corners or centers.
+- **Moving lights.** [light.py](fine/block/light.py) projects two patches of reflected light using the steering angle relative to the camera and the elevation twelve world units ahead. The footprint stops at the projected curb. Where it reaches a wall it can relight existing dark glass and base trim. A moving highlight runs through the signs. These are stylized approximations. The pool assumes the usual chase distance, so it can slide when the camera retracts. Signs and small distant windows can pop during a turn.
 
-## Measured cost
+The compiler uses quotient and remainder tables for the ray products and omits repeated saturated tails from range tables. The first product table shrank from 2,048 to 640 bytes. Both changes have build-time checks. Prism's packed program is 33,346 bytes. The asset packer leaves 183 bytes free in its four packing regions. The engine has other memory reserved for screen pages, sprites, color staging and scratch data.
 
-| Nominal CPU cycles | Stock v5 | Street Compiler | Afterglow |
+## What it cost
+
+| Nominal 6502 cycles per main loop | v5 | Afterglow | Prism |
 | --- | ---: | ---: | ---: |
-| Mean main loop | 141,664.5 | 109,615.2 | 116,569.1 |
-| Mean geometry | 99,469.6 | 75,990.2 | 82,564.0 |
-| 95th percentile main loop | 182,125 | 135,387 | 144,427 |
-| Largest sampled main loop | 189,639 | 142,988 | 154,108 |
+| Mean | 141,664.5 | 116,569.1 | 141,090.9 |
+| 95th percentile | 182,125 | 144,427 | 166,241 |
+| Largest sample | 189,639 | 154,108 | 173,947 |
 
-The 384 paired views weight each sample equally. Afterglow added 6.34% to the compiler's mean loop cost and used 17.71% fewer nominal CPU cycles than stock v5. Of the roughly 32,049 cycles the compiler saved, the art uses about 6,954. All 384 Afterglow loops cost less than their v5 counterparts. The packed PRG grew from 31,160 to 32,598 bytes relative to the compiler build. The asset packer reports 439 bytes left in the regions it manages. See `glow/block/.build/layout.json` for addresses.
+Across [384 paired poses](results/bench.csv), Prism used 21.04% more cycles on average than Afterglow. The mean fell 0.40% below v5. The distribution matters. Prism beat v5 on 149 of 384 samples. Its biggest gains were on the ramp, while some intersections cost more. See [the breakdown](results/timing.txt).
 
-## What the tests establish
+The independent joystick run used 135,935.0 cycles per sampled loop on average. Forcing every roof to be regenerated cost 138,969.1. The two runs produced the same 122 reconstructed screens. The cache key is the background character plus the roof mask offset for that column. It permits reuse even when the roof has moved to another row.
 
-`benchmark.py` starts each disk's program at its loader entry in py65. It compares injected views at a shop, an intersection, the ramp and on foot, plus abrupt turns and a drive. Each complete loop includes camera setup, geometry, road paint, actors and presentation. The test checks the camera, per-column wall data, depth, selected simulation state, sprite positions, expansion and enable flags. The picture itself is supposed to change. `results/bench.csv` contains the inputs, measurements and hashes. `results/timing.txt` summarizes them.
+One prototype placed temporary roof data at $5C00. Clipped sprites use that memory on alternate frames. The result was a flickering patch on the right side of the skyline. The final linker puts the 320-byte staging buffer at $C88D. The drive test checks that the actors leave it alone and that the published characters match the buffer.
 
-`sweep.py` boots v5 and Afterglow in py65 and passes their initialized memory to a C interpreter for the camera, geometry and road-paint routines. The interpreter checks 32 probes against py65 per build. At 7,904 integer player positions, 64 headings and two movement modes, all 1,011,712 pairs matched on camera X, camera Y, eye height, angle and all 40 wall depths. This test stops before actors and presentation. `glow/block/tests/storefront.py` separately checked 22,784 ray samples and 896 collision probes at the recessed shop.
+## Evidence and limits
 
-`drive.py` feeds joystick input through the game's own interrupt handler, with the simulation set to 50 interrupts per second. The preview samples one completed view per three simulation ticks. Both builds follow the same route through 366 ticks. The export checks all 122 sampled poses and the logged traffic state before pairing the frames. `preview.py` reconstructs the visible screen, character set, colors, sprite data and registers in software. `export.py` uses nearest-neighbor scaling, a fixed palette and 120 ms per sample. The silent comparison clip repeats each sample for three frames at 25 fps.
+- [Geometry sweep](results/sweep.txt) covers 7,904 legal integer player locations, 64 camera headings and both driving states. All 1,011,712 camera states and 40-byte wall depth arrays matched v5 through road paint. Any visible dynamic tile had the index assigned to its column. The sweep uses a C interpreter checked against 32 py65 samples per build. It stops before actors and presentation.
+- [Full loops](results/timing.txt) run the self-extracted program in py65. The harness compares seven ray fields per column, camera state, depth, selected simulation bytes and sprite placement registers. Matching these checks allows the artwork to differ.
+- [Visual tests](results/verify.txt) compare 758 published roof glyphs with direct scanline clipping, exercise all five slopes and check the position of the beam under five steering angles. [Cache tests](results/cache.txt) compare forced and cached screens. [Storefront tests](results/storefront.txt) cover 22,784 rays and 896 collision probes.
+- The drive runs the game's interrupt handler twice per simulation tick and samples a complete frame every three ticks. Both builds followed the same joystick tape and logged matching poses and traffic for 122 samples over 366 ticks. Each sample lasts 120 ms in the GIF and comparison clip. The render reconstructs the selected VIC screen, glyphs, color RAM, sprite pointers, positions and colors. The GIF exporter checks every decoded pixel and duration.
+- These are CPU tests and RAM reconstructions. They exclude live interrupt overhead and VIC-II bus contention from the timing figures. They cannot establish hardware frame rate, raster tearing, CRT colors or input latency. VICE and a physical C64 remain untested.
 
-These CPU measurements exclude live interrupt overhead and VIC-II bus contention. The preview is a reconstruction from RAM at a fixed playback cadence. It cannot establish displayed frame rate, tearing, joystick latency, CRT colors or hardware compatibility. VICE and original hardware remain untested for this build.
+## Rebuild and inspect
 
-## Reproduce
-
-Measured on Linux with CPython 3.12.16. Start in this directory and keep Python assertions enabled. The first three commands prepare a local environment. The fourth builds only the new disk.
+The three directories retain v5's output naming for compatibility. `baseline` contains stock v5, `glow` contains Afterglow and `fine` contains Prism. Each has its own disk and generated assembly under `block/.build`. The assembler runs inside the Python compiler. The measured environment used CPython 3.12 on Linux with the versions in `requirements-measured.txt`. Keep Python assertions enabled.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements-measured.txt
-python3 glow/block/build.py
+python3 fine/block/build.py
 ```
 
-To rebuild all three images, run the tests and render the drive, use the following commands. The full sweep needs a little-endian host and a C11 compiler called `cc`. For a short smoke test, add `--limit 4` to the sweep command.
+The following commands rebuild and verify all three disks and generate the comparisons. The full sweep needs a little-endian host with a C11 compiler called `cc`. Add `--limit 4` for a quick test of four player locations per worker.
 
 ```sh
 sh build.sh
 python3 benchmark.py
 python3 sweep.py --jobs 6
-python3 drive.py compiled
+python3 verify.py
 python3 drive.py glow
+python3 cachetest.py
+python3 viewer.py exports
+python3 detailview.py exports
 python3 export.py exports
 ```
 
-The movie export uses FFmpeg with libx264 and DejaVu Sans Mono. Set `FONTDIR` to the folder with the regular and bold TrueType files when needed. Use `python3 export.py exports --gif-only` to skip the video dependencies. The assembler listing, symbols, extracted PRG, disk and source are included, along with the recorded test results. Rebuilding overwrites generated outputs in the corresponding build folders.
-
+The cache test writes both the normal Prism drive and the forced-redraw control. `python3 drive.py fine` regenerates just the normal drive. Video export uses FFmpeg with libx264. The video labels and detail sheet use DejaVu Sans Mono regular and bold. Set `FONTDIR` to their directory if needed. For the lossless GIF alone, use `python3 export.py exports --gif-only`.

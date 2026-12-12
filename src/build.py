@@ -92,6 +92,13 @@ src=streetc.profiles(T,D,src)
 src=streetc.cameras(T,D,src)
 src=streetc.publish(src)
 src=streetc.walk(T,D,src)
+import prism
+src=prism.compress(T,D,pointers,src)
+src=prism.perspective(T,D,pointers,src)
+import light
+src=light.cast(src,T,D)
+import stripe
+src=stripe.emit(src,D)
 src=streetc.flip(src)
 T['reuse_mask']=bytes(40)
 _,_,code_end=assemble(src,{},dict(D,**{k:0x8000 for k in T}))

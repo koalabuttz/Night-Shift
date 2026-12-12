@@ -1,8 +1,8 @@
 {
-  "id": "afterglow",
-  "name": "Afterglow",
+  "id": "prism",
+  "name": "Prism",
   "sha256": {
-    "d64": "4e3a1b8ea9c12e3061928724a578149eb400e096bb25e770e276ccab020d083c",
-    "prg": "2964210bbb68a586ccb7ba38c01ae9a7a8e4b94d7426e3593e099c04dfc6d9f5"
+    "d64": "965ede256f0569acd3dd294f53f39c4f49425ca6d3a6cf1b9bf615a8ecaed7ac",
+    "prg": "985b9e1a1ee960392a090928db38777c8fc4f4f61eb0d32da6889a38021d3e63"
   }
 }
