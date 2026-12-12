@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Night Shift · Prism | WYŁOM Research</title>
+<title>Night Shift · Avenue | WYŁOM Research</title>
 <style>
 :root{color-scheme:dark;background:#0a0911;color:#faf5ff;font:14px/1.45 ui-monospace,"DejaVu Sans Mono",monospace;--mint:#84e5d2;--rose:#ffa2be;--dim:#b6afc9;--edge:#373446}
 *{box-sizing:border-box}body{margin:0}main{width:min(960px,96%,max(640px,(100svh - 340px)*1.6));margin:clamp(16px,3.25vh,50px) auto 24px}
@@ -28,12 +28,12 @@ footer{color:var(--dim);font-size:12px;display:flex;justify-content:space-betwee
 <header><div class="title"><span class="sig" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>Night Shift</h1></div>
 <small id="brand">WYŁOM RESEARCH<br>COMMODORE 64</small></header>
 <div class="strip">
-<div class="buttons" aria-label="Build comparison" role="group"><button id="old">Afterglow</button><button id="split">Split</button><button id="new">Prism</button></div>
+<div class="buttons" aria-label="Build comparison" role="group"><button id="old">Prism</button><button id="split">Split</button><button id="new">Avenue</button></div>
 <div class="buttons" aria-label="Zoom" role="group"><button id="z1">1×</button><button id="z2">2×</button><button id="z4">4×</button></div>
 </div>
 <div class="view"><canvas width="960" height="600" role="img" aria-label="Night Shift drive. Drag the divider in Split or drag a magnified view to pan."></canvas></div>
 <div class="transport"><button id="play">Play</button><button id="prev" class="step" aria-label="Previous sample">‹</button><button id="next" class="step" aria-label="Next sample">›</button><input type="range" min="0" max="121" value="0" aria-label="Sample" id="range"><output id="frame">001 / 122</output></div>
-<div class="scope"><small>INSPECT</small><div class="buttons" aria-label="Scene" role="group"><button id="drive">Drive</button><button id="hotel">Hotel</button><button id="corner">Corner</button><button id="beam">Headlights</button></div></div>
+<div class="scope"><small>INSPECT</small><div class="buttons" aria-label="Scene" role="group"><button id="drive">Drive</button><button id="hotel">Curb</button><button id="corner">Dashes</button><button id="beam">Headlights</button></div></div>
 <p id="desc" aria-live="polite"></p>
 <footer><span>320 × 200 · RAM reconstruction · Fixed playback speed</span><span id="help">Drag in Split to compare.</span></footer>
 </main>
@@ -67,7 +67,7 @@ function refresh(){
  $('frame').textContent=lamps?(index===10?'CENTER':(index<10?'LEFT ':'RIGHT ')+Math.abs(index-10)):String(index+1).padStart(3,'0')+' / 122'
  active(['old','split','new'],mode);active(['drive','hotel','corner','beam'],scene);active(['z1','z2','z4'],'z'+zoom)
  canvas.style.cursor=mode==='split'?'ew-resize':zoom>1?'move':'zoom-in'
- $('help').textContent=mode==='split'?'Afterglow on left · Prism on right':zoom>1?'Drag to pan.':'Tap the scene to zoom in.'
+ $('help').textContent=mode==='split'?'Prism on left · Avenue on right':zoom>1?'Drag to pan.':'Tap the scene to zoom in.'
 }
 function stop(){clearInterval(clock);clock=null;$('play').textContent='Play'}
 function start(){
@@ -81,8 +81,8 @@ function start(){
 }
 const presets={
  drive:[0,1,160,100,'Both builds follow the same joystick inputs. Switch between them at any frame or drag the divider in Split.'],
- hotel:[0,2,80,50,'Follow the roof from the upper left down toward the sun. Each screen column has a roof tile that can change by a single scanline.'],
- corner:[34,2,196,50,'Look above the BAR sign. The two faces of the building meet at a ridge, and the far windows get shorter as the wall recedes.'],
+ hotel:[0,2,80,132,'Follow the two edges of the sidewalk outside the hotel. The upper edge follows the building, and the coral strip marks the curb.'],
+ corner:[0,2,236,150,'Compare the yellow stripe beside the car. Near dashes get their own pixels inside the character grid. Switch to Split and slide over the stripe.'],
  beam:[10,2,160,100,'This study holds the camera still. Move the slider to steer the car and watch the two pools of light cross the wet road.']
 }
 function select(key){

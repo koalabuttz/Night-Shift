@@ -11,7 +11,7 @@ def font(n,bold=False):
 h=font(32,True)
 normal=font(21)
 sub=font(20,True)
-rows=[(0,0,0,144,'01','Hotel windows and roofline'),(34,138,0,104,'02','Corner façades'),(0,100,80,64,'03','Headlights on wet asphalt')]
+rows=[(0,0,82,93,'01','Hotel sidewalk'),(0,190,112,88,'02','Lane paint and reflections'),(20,0,77,100,'03','Approaching the crossing')]
 scale=5
 w=120*scale
 space=24
@@ -22,7 +22,7 @@ pink='#ee92b0'
 aqua='#75cec8'
 img=Image.new('RGB',(2*w+3*space,110+sum(66+scale*q[3] for q in rows)+64),bg)
 draw=ImageDraw.Draw(img)
-for j,(title,tag,tone) in enumerate([('AFTERGLOW','BEFORE','#a5b2d6'),('PRISM','AFTER',aqua)]):
+for j,(title,tag,tone) in enumerate([('PRISM','BEFORE','#a5b2d6'),('AVENUE','AFTER',aqua)]):
     x=space+j*(space+w)
     draw.text((x,53),title,font=h,fill=fg,anchor='lm')
     draw.text((x+w,53),tag,font=normal,fill=tone,anchor='rm')
@@ -33,10 +33,10 @@ for fr,u,v,n,idx,label in rows:
     draw.text((space+48,y+30),label,font=normal,fill=fg,anchor='lm')
     draw.text((img.width-space,y+30),f'FRAME {fr+1:03d}',font=normal,fill=muted,anchor='rm')
     y+=62
-    for j,name in enumerate(['glow','fine']):
+    for j,name in enumerate(['prism','fine']):
         crop=Image.open(Path('frames')/name/f'{fr:03d}.png').crop((u,v,u+120,v+n))
         img.paste(crop.resize((w,n*scale),Image.Resampling.NEAREST),(space+j*(space+w),y))
     y+=n*scale+4
 draw.text((space,y+30),'NIGHT SHIFT   /   COMMODORE 64',font=normal,fill=muted,anchor='lm')
 draw.text((img.width-space,y+30),'MATCHED CROPS   /   5×',font=normal,fill=aqua,anchor='rm')
-img.save(root/'Night-Shift-Prism-Detail.png')
+img.save(root/'Night-Shift-Avenue-Detail.png')

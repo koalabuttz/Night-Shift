@@ -8,7 +8,7 @@
 
 typedef uint8_t byte;
 typedef uint16_t addr;
-typedef struct { addr start,stop,sx,sy,sycam,sdrive,city,wallz,camx,camy,eye,angle,syaw; byte m[65536]; } Build;
+typedef struct { addr start,stop,sx,sy,sycam,sdrive,city,wallz,camx,camy,eye,angle,syaw,ink,chalk,shortened,truncated; byte m[65536]; } Build;
 static Build base,test;
 #define B(z) ((byte)(z))
 #define next() (m[pc++])
@@ -29,6 +29,7 @@ static void compute(Build *b,int px,int py,int heading,int driving,byte *out){
     m[b->sx]=px; m[b->sy]=py; m[b->sycam]=heading; m[b->syaw]=heading; m[b->sdrive]=driving;
     memset(m+0x4400,0xa5,1000);
     memset(m+0x5800,0x5a,1000);
+    if (b->ink) memset(m+b->ink,0,192);
     int budget=180000;
     while(pc!=b->stop){
         if(--budget==0){fprintf(stderr,"Loop at %04x\n",pc); abort();}
@@ -66,7 +67,7 @@ int main(int argc,char **argv){
     load(&base,"baseline","baseline.probes");
     load(&test,"fine","fine.probes");
     assert(memcmp(base.m+base.city,test.m+test.city,256)==0);
-    byte ref[2044],out[2044]; int n=0,points=0;
+    byte ref[2044],out[2044]; int n=0,points=0,shortened=0,full=0,allocated=0;
     for(int py=0;py<128;py++)for(int px=0;px<128;px++){
         if(base.m[base.city+py/8*16+px/8] || (px>=116 && py>=40 && py<64))continue;
         if(points++%parts!=id || (limit && n>=limit*128))continue;
@@ -77,9 +78,22 @@ int main(int argc,char **argv){
                 fprintf(stderr,"Mismatch at player (%d,%d) heading %d mode %d, camera (%u,%u) eye %u, index %d, v5 %u, compiled %u\n",
                         px,py,h,d,ref[2040],ref[2041],ref[2042],j,ref[j],out[j]);return 3;
             }
-            for (int i=0;i<1000;i++) if (out[i]>=216) assert(out[i]==216+i%40);
+            int slots=test.m[test.chalk];
+            assert(slots<=24 && test.m[test.truncated]==0);
+            shortened+=(test.m[test.shortened]>0);
+            full+=(slots==24);
+            allocated+=slots;
+            unsigned used=0;
+            for (int i=0;i<1000;i++) {
+                if (out[i]>=216) assert(out[i]==216+i%40);
+                else if(out[i]>=192) {
+                    int k=out[i]-192;
+                    assert(k<slots && out[i+1000]==7 && !(used & (1u<<k)));
+                    used|=1u<<k;
+                }
+            }
             n++;
         }
     }
-    printf("%d\n",n);return 0;
+    printf("%d %d %d %d\n",n,shortened,full,allocated);return 0;
 }

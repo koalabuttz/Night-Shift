@@ -31,7 +31,7 @@ def install_art(T):
     T['heights'] = bytes([0,8,13,18,6,10,8,13,8])
     T['elev'] = bytes(min(124,round(h*88/max(d,1))) for h in range(16) for d in range(128))
     # Character codes are consumed only once, including generated curb shapes.
-    codes = [c for c in range(1,216) if c not in (29,30,59,60,80,84,88,89,90,93,94)]+[0]
+    codes = [c for c in range(1,192) if c not in (29,30,59,60,80,84,88,89,90,93,94)]+[0]
     low,hi=bytearray(512),[bytes(8)]*192
     curb_tiles(T,codes,low,hi,pack_tile)
     glyphs=bytearray(low+b''.join(hi))
@@ -50,22 +50,8 @@ def install_art(T):
         return claimed[tile]
     # Pavement, curb and plinth. Avoid using the foreground bit on the
     # pavement so a displaced reflection cannot tint the sidewalk.
-    T['paving']=bytes([take('1111 1111 1111 1111 0111 1111 1111 0000')])
-    for k in ('curbupper','curbmiddle','curblower'):
-        for code in set(T[k]):
-            if not code:continue
-            tile=glyphs[code*8:code*8+8]
-            pts=np.array([[(b>>s)&3 for s in (6,4,2,0)] for b in tile])
-            # The edge atlas uses 2 for sidewalk and 1 for road.
-            setcode(code,np.choose(pts,[2,0,1,0]))
-    roof=[];base=[]
-    for side in range(2):
-        for q in range(4):
-            n=2*q
-            roof.append(0)
-            base.append(take((['0000']*max(n-1,0)+(['3333'] if n else [])+['0000','0000','1111','1111']+['1111']*8)[:8]))
-    T['roofedge']=bytes(roof)
-    T['baseedge']=bytes(base)
+    import ground
+    ground.art(T,take)
     T['revealchars']=bytes([take('0010 0010 0010 0010 0010 0010 0010 0010')])*16
     setcode(29,'0000 0000 1000 0330 0000 1100 0000 0000')
     setcode(30,'0000 1100 0000 0002 0000 0333 0000 0000')
@@ -131,6 +117,8 @@ def panes(T,take):
                     # Recessed frames. Preserve the horizontal edges on
                     # partial panes and leave the glass itself dark.
                     mask=sum(1<<(7-x) for x in range(u,v)) & 0x7e
+                    # Share partial-pane glyphs of similar widths.
+                    mask={0x30:0x18,0x0c:0x18,0x3c:0x18,0x7c:0x70,0x3e:0x0e}.get(mask,mask)
                     bits=[0]*8
                     if b-a==2:
                         bits[a]=mask
@@ -182,38 +170,31 @@ def panes(T,take):
     T['wallbands']=bytes(bands)
 
 def asphalt(T,take):
+    # Narrow vertical patches of reflected light break up in the near field.
+    # The pattern is anchored to the projected window, never to a timer.
     rng=Random(661)
-    ripples=[]
-    for level in range(4):
-        for k in range(4):
-            tile=np.zeros((8,4),dtype=int)
-            for _ in range([0,1,1,2][level]):
-                y=rng.randrange(8);x=rng.randrange(4)
-                tile[y,x:x+rng.choice((1,2,2,3,4))]=1
-            for j in range([0,0,1,2][level]):
-                y=(k*3+2+j*3)%8
-                a=rng.randrange(3)
-                tile[y,a:a+rng.randrange(1,4)]=3
-                if level>2 and j==0:
-                    tile[(y+1)%8,a:a+1]=3
-            if not level and k<2:tile[rng.randrange(8),rng.randrange(4)]=1
-            ripples.append(take(tile))
-    # Five pools of streaks, moved down the screen with the wall foot.
-    # Eight phases on plain columns and another eight beneath a pane.
-    # The deck's eight unrolled probes can share the road textures.
+    ripples=[take(rows) for rows in [
+        '0000 0000 0000 0000 0000 0000 0000 0000',
+        '0000 0000 0000 0000 1100 0000 0000 0000',
+        '0000 0001 0000 0000 0000 0000 0000 0000',
+        '0000 0000 0000 0330 0000 0000 0000 0000',
+        '0000 0033 0000 0000 0000 0110 0000 0000',
+        '0000 0000 0030 0000 0000 0333 0000 0000',
+        '0000 0000 3330 0000 0300 0000 0000 0030',
+        '0000 0333 0000 0000 0000 3330 0000 0000']]
     T['decklight']=bytes([7,21,18,2,11,30,4,25])
-    T['wetdeck']=bytes(ripples[Random(316+i).choice((1,2,3,4,5,6,7,8,10))] for i in range(32))
+    T['wetdeck']=bytes(ripples[rng.choice((0,0,0,1,1,2,2,3))] for i in range(32))
     T['wetrow']=bytes(min(4,max(0,r-10))*16 for r in range(25))
     for r in range(10,25):
         rows=[]
         for b in [10,11,12,13,15]:
             for window in (0,1):
                 for k in range(8):
-                    p=r-b
-                    energy=abs(p-(b-9)*.65)
-                    if not window: level=rng.choice([0,0,0,1,1])
-                    elif energy<2.4: level=rng.choice([2,3,3])
-                    elif energy<6:level=rng.choice([1,2,2,2])
-                    else:level=rng.choice([0,0,1,1,2])
-                    rows.append(ripples[level*4+rng.randrange(4)])
+                    d = r-b
+                    if not window or k in (1,2):
+                        level=rng.choice([0,0,0,0,1,2])
+                    elif d<3:level=rng.choice([0,3,4,5,6])
+                    elif d<7:level=rng.choice([0,1,3,4,5])
+                    else:level=rng.choice([0,0,1,2,3,4])
+                    rows.append(ripples[level])
         T[f'rain{r}']=bytes(rows)

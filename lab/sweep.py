@@ -63,7 +63,8 @@ def prepare(name, folder):
     assert all(b.m[start+3*i]==0x20 and b.cpu.WordAt(start+3*i+1)==s[k]
                for i,k in enumerate(['camera','geometry','roadpaint','actors']))
     params=[start,stop]+[s[k] for k in ('sx','sy','sycam','sdrive','city','wallz','camx','camy','eye','angle','syaw')]
-    (folder/name).write_bytes(struct.pack('<13H',*params)+b.m)
+    params.extend(s.get(k,0) for k in ('stripeimage','chalk','shortened','truncated'))
+    (folder/name).write_bytes(struct.pack('<17H',*params)+b.m)
     # Independently run the first 32 views through py65 as interpreter checks.
     with (folder/(name+'.probes')).open('wb') as out:
         for j in range(32):
@@ -72,6 +73,7 @@ def prepare(name, folder):
                 b.m[s[field]]=value
             b.m[0x4400:0x4400+1000]=bytes([0xa5])*1000
             b.m[0x5800:0x5800+1000]=bytes([0x5a])*1000
+            if 'stripeimage' in s:b.m[s['stripeimage']:s['stripeimage']+192]=bytes(192)
             b.cpu.pc=start
             b.until(stop)
             out.write(bytes([x,y,h,d]))
@@ -85,12 +87,16 @@ def run(jobs,limit):
         for name in ('baseline','fine'):
             prepare(name,d)
         def worker(k):
-            return int(subprocess.check_output([d/'sweep',str(k),str(jobs),str(limit)],cwd=d))
+            return list(map(int,subprocess.check_output([d/'sweep',str(k),str(jobs),str(limit)],cwd=d).split()))
         with ThreadPoolExecutor(jobs) as pool:
-            counts=list(pool.map(worker,range(jobs)))
+            counts,short,full,allocated=zip(*pool.map(worker,range(jobs)))
         print('py65 cross-checks passed, 32 per build.')
         print('Matched',sum(counts),'camera states and depth arrays after road paint across',jobs,'partitions.')
-        print("All visible dynamic glyph indices corresponded to their own screen columns.")
+        print("All visible roof glyphs matched their column. All dynamic paint tiles were allocated, unique to one cell and colored yellow.")
+        print("Poses using compact markings for capacity:",sum(short),"/",sum(counts))
+        print("Poses using all 24 paint slots:",sum(full))
+        print("Mean slots in use:",round(sum(allocated)/sum(counts),2))
+        print("Dash truncations from capacity: 0")
         if not limit:
             assert sum(counts)==7904*64*2
 

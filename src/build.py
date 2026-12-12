@@ -99,6 +99,8 @@ import light
 src=light.cast(src,T,D)
 import stripe
 src=stripe.emit(src,D)
+import ground
+src=ground.emit(src,T,D,pointers)
 src=streetc.flip(src)
 T['reuse_mask']=bytes(40)
 _,_,code_end=assemble(src,{},dict(D,**{k:0x8000 for k in T}))

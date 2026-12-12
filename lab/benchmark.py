@@ -7,7 +7,7 @@ from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 import csv
 
-builds=('baseline','glow','fine')
+builds=('baseline','prism','fine')
 metrics='snapshot camera geometry paint actors present loop'.split()
 
 def measure(name):
@@ -42,7 +42,7 @@ def compare():
         vs=[fn([r[name+'_'+metric] for r in subset]) for name in builds]
         a,b,c=vs
         print(f'{title:14s} {len(subset):4d} {a:10.1f} {b:10.1f} {c:10.1f}   {100*(1-c/a):6.2f}%   {100*(c/b-1):6.2f}%')
-    print('Nominal cycles   N         v5   Afterglow      Prism   Saved/v5   Added/Afterglow')
+    print('Nominal cycles   N         v5       Prism     Avenue   Saved/v5   Added/Prism')
     stats('Mean loop',rows)
     stats('P95 loop',rows,fn=lambda x:sorted(x)[ceil(.95*len(x))-1])
     stats('Max loop',rows,fn=max)

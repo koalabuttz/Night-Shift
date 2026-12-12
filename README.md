@@ -1,7 +1,7 @@
-# Night Shift · Prism
+# Night Shift · Avenue
 
-**Build 09 · prism**  
-Refine roof silhouettes, lane detail and dynamic lighting.
+**Build 10 · avenue**  
+Separate the roadway, curbs and sidewalks.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

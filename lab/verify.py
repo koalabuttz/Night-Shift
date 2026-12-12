@@ -63,8 +63,10 @@ def steering(b):
                 a=0x4000+((r('backflag')>>4)&15)*1024
                 return list(zip(m[a:a+1000],m[0x5800:0x5800+1000]))
             v0=tiles()
+            resume=c.WordAt(0x101+c.sp)+1
+            assert s['roadpaint']<resume<s['roadpaint']+20
             c.step()
-            b.until(s['nolit'] if mode else s['roadpaint']+3)
+            b.until(resume)
             v1=tiles()
             count=0
             for i,(p,q) in enumerate(zip(v0,v1)):
