@@ -2,15 +2,15 @@ from math import cos,sin
 from PIL import Image,ImageDraw
 import numpy as np
 
-def car(angle,scale,cop):
+def car(angle,scale,cop,wide=False):
     # Shape is built at twice the native sampling rate, then sampled on the actual sprite pixel grid.
-    S=4;im=Image.new('P',(24*S,21*S));d=ImageDraw.Draw(im);ca,sa=cos(angle),sin(angle)
+    S=4;width=48 if wide else 24;im=Image.new('P',(width*S,21*S));d=ImageDraw.Draw(im);ca,sa=cos(angle),sin(angle)
     def world(p):
         x,y,z=p
         return (x*ca+y*sa,-x*sa+y*ca,z)
     def project(p):
         x,y,z=world(p)
-        return (round(S*(11.8+x*scale)),round(S*(17.0-y*scale*.48-z*scale*1.45)))
+        return (round(S*(11.8+x*scale)*(2 if wide else 1)),round(S*(17.0-y*scale*.48-z*scale*1.45)))
     faces=[]
     def face(pts,c,bias=0):
         faces.append((sum(world(p)[1]-.48*p[2] for p in pts)/len(pts)+bias,pts,c))
@@ -52,7 +52,28 @@ def car(angle,scale,cop):
         face([(-1.32,-.4,3.12),(1.32,-.4,3.12),(1.32,.15,3.12),(-1.32,.15,3.12)],2,-2)
         face([(-1.32,-.4,3.58),(-.10,-.4,3.58),(-.10,.15,3.58),(-1.32,.15,3.58)],3,-2.1)
     for _,p,c in sorted(faces,key=lambda f:-f[0]):d.polygon([project(v) for v in p],fill=c)
-    img=im.resize((24,21),Image.Resampling.NEAREST)
+    img=im.resize((width,21),Image.Resampling.NEAREST)
+    if wide and abs(ca-1)<.001:
+        img=Image.new('P',(48,21));d=ImageDraw.Draw(img)
+        # 48 independently colored samples across the near car. The outline, glass
+        # and tail panel are drawn directly on this grid, including the plate recess.
+        d.ellipse((4,16,43,20),fill=1)
+        d.rounded_rectangle((4,13,10,19),radius=2,fill=1)
+        d.rounded_rectangle((36,13,42,19),radius=2,fill=1)
+        d.polygon([(3,15),(3,11),(6,9),(10,8),(15,3),(31,3),(37,8),(42,9),(44,12),(44,16),(41,18),(6,18)],fill=1)
+        d.polygon([(4,14),(4,11),(9,9),(12,8),(16,3),(30,3),(35,7),(38,9),(42,10),(43,12),(42,16),(6,16)],fill=2)
+        d.line((17,3,29,3),fill=3)
+        d.polygon([(12,8),(16,4),(30,4),(35,8)],fill=1)
+        d.polygon([(15,7),(18,4),(23,4),(20,7)],fill=3)
+        d.line((27,4,24,7),fill=3);d.line((12,8,35,8),fill=3)
+        d.line((5,10,12,9,34,9,41,10),fill=1)
+        d.rectangle((5,12,42,14),fill=1)
+        for a in (7,11,33,37):
+            d.rectangle((a,12,a+2,13),fill=2);d.point((a,12),fill=3)
+        d.rectangle((21,13,26,14),fill=3);d.line((23,13,24,13),fill=1)
+        d.line((6,15,13,15),fill=3);d.line((34,15,41,15),fill=3)
+        d.line((8,17,40,17),fill=1);d.line((13,16,32,16),fill=2)
+        return img
     if abs(ca-1)<.001 and scale>2:
         rows=['......aaaaaaaaaa......','.....abbkbbbbkkba.....','....abbkkbbbbkkkba....','...akkkkkkkkkkkkkka...','..aaaaaaaaaaaaaaaaaa..',
               '.aaabaaaaaaaaaaaabaaa.','.akkkkkkkkkkkkkkkkkka.','.abaakkkkbbkkkkaaabba.','.aaaaaaaabbaaaaaaaaaa.','.kkbbbbbbbbbbbbbbbbkk.','..kkkaaaaaaaaaaaakkk..','..kkk............kkk..']

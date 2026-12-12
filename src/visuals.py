@@ -65,6 +65,26 @@ def install(T):
                     for xx,ch in enumerate(row,4):
                         if ch=='1':d.point((xx,yy),fill=2)
             for u in range(4):put(96+32*material+8*u+band,im.crop((u*4,0,u*4+4,8)))
+    # Amber and cyan office bays use the VIC's one-bit, eight-dot character mode.
+    for band in range(6):
+        bay=Image.new('1',(32,8),0);d=ImageDraw.Draw(bay)
+        if band<=1:
+            # Long recessed street windows separated by a single structural pier.
+            for x in (3,19):
+                d.line((x,1,x,7),fill=1);d.line((x+9,2,x+9,7),fill=1)
+                d.line((x+1,2,x+8,2),fill=1);d.point((x+7,5),fill=1)
+            if band==1:d.line((1,0,24,0),fill=1)
+        else:
+            for j,x in enumerate((3,19)):
+                if (band+j)%3==0:
+                    d.line((x+1,2,x+7,2),fill=1);d.point((x+1,3),fill=1)
+                else:
+                    d.rectangle((x+1,1,x+7,4),fill=1)
+                    d.line((x+4,1,x+4,4),fill=0)
+                if band in (2,5):d.line((x,6,x+9,6),fill=1)
+        for u in range(4):
+            raw=np.asarray(bay.crop((8*u,0,8*u+8,8)))
+            chars[128+8*u+band-64]=bytes(np.packbits(raw,axis=1).flatten())
     reserved=[96+m*32+u*8+v for m in range(5) for u in range(4) for v in (6,7)]
     def claim(im):
         n=reserved.pop(0);put(n,im);return n
@@ -82,49 +102,15 @@ def install(T):
         ['1331']*8,['3111','3111','3311','1311','1331','1131','1133','1113'],
         ['1113','1113','1133','1131','1331','1311','3311','3111'],
         ['1111','1111','3333','3333','1111','1111','1111','1111']])
-    # World panorama. Town silhouette, industrial cranes and water tanks are fixed to compass heading.
-    w,h=512,56;sky=Image.new('P',(w,h),3);d=ImageDraw.Draw(sky)
-    rng=np.random.default_rng(9)
-    for k in range(20):
-        x=int(rng.integers(w));y=int(rng.integers(2,29));d.point((x,y),fill=2)
-    d.ellipse((19,4,28,21),fill=2);d.ellipse((22,2,31,15),fill=3)
-    x=-4
-    while x<w:
-        ww=int(rng.integers(4,17));top=int(rng.integers(36,50));d.rectangle((x,top,x+ww,56),fill=1)
-        if ww>9:d.rectangle((x+2,top-3,x+ww-3,top),fill=1)
-        for xx in range(x+2,x+ww-1,4):
-            for yy in range(top+3,51,5):
-                if rng.integers(3)==0:d.point((xx,yy),fill=2)
-        x+=ww+1
-    for x in (3,147,316,418):
-        d.line((x,55,x+3,19),fill=0,width=2);d.line((x+8,55,x+4,19),fill=0,width=2)
-        d.polygon([(x-10,24),(x+4,15),(x+25,24)],outline=0);d.line((x-10,24,x+25,24),fill=0)
-        for j in range(-7,22,5):d.line((x+j,24,x+j+3,20 if j<13 else 22),fill=0)
-        d.line((x+21,25,x+21,37),fill=0);d.line((x+19,37,x+21,38),fill=0)
-    for x in (71,244,382):
-        d.polygon([(x,34),(x+5,28),(x+12,33)],fill=0);d.rectangle((x,34,x+11,40),fill=0)
-        d.line((x+2,40,x+1,52),fill=0);d.line((x+9,40,x+11,52),fill=0)
-    for x in (106,111,288):d.rectangle((x,28,x+2,53),fill=0);d.line((x,32,x+2,32),fill=2)
-    # The old harbor water tank across Dock Street, with its ladder and a lit inspection slit.
-    x=500
-    d.polygon([(x-6,23),(x,17),(x+6,23)],fill=0)
-    d.rectangle((x-6,24,x+6,32),fill=0);d.line((x-5,24,x-5,30),fill=1)
-    d.line((x-4,33,x-6,52),fill=0);d.line((x+4,33,x+6,52),fill=0)
-    d.line((x-4,37,x+4,44),fill=0);d.line((x+4,37,x-4,44),fill=0)
-    d.line((x+1,26,x+3,26),fill=2)
-    samples=[pack_tile(sky.crop((x,y,x+4,y+8))) for y in range(0,h,8) for x in range(0,w,4)]
-    skyids=list(range(64,80))+[81,82,83,85,86,87,92,95]+reserved
-    patterns=sorted(Counter(samples),key=lambda a:-samples.count(a))
-    # Weighted farthest-first quantization protects rare silhouettes, such as the crane jib.
-    freq=Counter(samples);vectors=np.array([[v>>s&3 for v in a for s in (6,4,2,0)] for a in patterns])
-    tones=np.array([0,1,2.1,3.4]);v=tones[vectors];sel=[0];err=np.mean((v-v[0])**2,axis=1)
-    for _ in range(1,min(len(skyids),len(patterns))):
-        pick=int(np.argmax(err*np.sqrt([freq[k] for k in patterns])));sel.append(pick)
-        err=np.minimum(err,np.mean((v-v[pick])**2,axis=1))
-    match=np.mean((v[:,None,:]-v[sel][None,:,:])**2,axis=2).argmin(axis=1)
-    lut={k:skyids[int(match[i])] for i,k in enumerate(patterns)}
-    for i,k in enumerate(sel):chars[skyids[i]-64]=patterns[k]
-    for y in range(7):T['pano'+str(y)]=bytes(lut[samples[y*128+(j-20)%128]] for j in range(128))
+    from panorama import panoramic_tiles
+    low=bytearray(512)
+    fixed={29,30,33,34,35,36,41,42,43,44,59,60}
+    skyids=[n for n in range(64) if n not in fixed]+list(range(64,80))+[81,82,83,85,86,87,92,95]+reserved
+    from edges import curb_tiles
+    curb_tiles(T,skyids,low,chars,pack_tile)
+    for n,data in panoramic_tiles(T,skyids).items():
+        if n<64:low[n*8:n*8+8]=data
+        else:chars[n-64]=data
     put(80,tile(['1111']*8))
     put(84,tile(['1111','1111','0111','0111','1111','1111','1111','1111']))
     put(88,tile(['1111','1331','1331','1331','1111','1111','1111','1111']))
@@ -133,16 +119,16 @@ def install(T):
     put(91,tile(['1111']*8))
     put(93,tile(['1111','1111','1131','1131','1131','1131','1111','1111']))
     put(94,tile(['1111','1111','1111','1333','1333','1111','1111','1111']))
-    T['glyphs']=b''.join(chars)
+
     # Texture height, indexed by camera elevation, quantized depth and screen row.
     levels=[3,4,5,6,7,8,9];depths=[3,6,9,13,18,25,34,48,68,94]
     T['zclass']=bytes(min(range(len(depths)),key=lambda j:abs(depths[j]-z)) for z in range(128))
     T['eyeclass']=bytes(10*(min(max(z,3),9)-3) for z in range(16))
     shades=[]
-    for row in range(20):
+    for row in range(25):
         for eye in levels:
             for depth in depths:
-                z=eye+(7.5-row-.5)*depth/22
+                z=eye+(9.5-row-.5)*depth/22
                 if depth>=48:
                     shades.append(1+(int(max(z,0)/3)%4));continue
                 shades.append(0 if z<1.5 else 1 if z<3.5 else 2+int((z-3.5)/1.6)%4)
@@ -162,6 +148,11 @@ def install(T):
     T['glintfont']=b''.join(pack_tile(tile(rows)) for rows in [
         ['1111','1121','1111','1331','1111','1221','1111','1111'],
         ['1111','1111','1111','1112','1111','1231','1111','1111']])
+    low[29*8:31*8]=T.pop('glintfont')
+    low[59*8:61*8]=T.pop('railfont')
+    far=T.pop('minifont')
+    low[33*8:37*8]=far[:32];low[41*8:45*8]=far[32:]
+    T['glyphs']=bytes(low)+b''.join(chars)
     T['wallbands']=bytes(shades)
     T['heights']=bytes([0,8,13,18,6,10])
     T['elev']=bytes(min(124,round(h*88/max(d,1))) for h in range(16) for d in range(128))

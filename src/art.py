@@ -92,7 +92,7 @@ def make():
     from vehicles import car,person,street_prop
     def encode(img):
         a=np.array(img);out=[]
-        for half in range(2):
+        for half in range(img.width//12):
             data=bytearray()
             for row in a:
                 for j in range(3):
@@ -106,6 +106,17 @@ def make():
                 spritebanks.append(encode(car(ang*pi/8,scale,cop)))
     for phase in range(8):
         spritebanks.append(encode(person([.42,.7,1,1][phase//2],phase%2)))
+    T['nearcars']=b''.join(encode(car(a*pi/8,2.7,False,wide=True)) for a in (0,1,2,14,15))
     T['props']=b''.join(encode(street_prop(k,far)) for k in (4,5) for far in (True,False))
+    # Narrow silhouettes for the pedestrian and street furniture share the unused
+    # ends of the four fixed prop frames and two reserved native sprites.
+    def narrow(img,left=6):
+        arr=np.array(img.crop((left,0,left+12,21)));data=bytearray()
+        for row in arr:
+            for i in range(0,12,4):data.append(sum(int(q)<<(6-2*j) for j,q in enumerate(row[i:i+4])))
+        return bytes(data)+bytes(1)
+    pedposes=b''.join(narrow(person(scale,phase)) for scale in (.42,.7,1) for phase in (0,1))
+    T['smallpeds']=pedposes
+    T['smallprops']=b''.join(narrow(street_prop(k,far).resize((20,21),Image.Resampling.NEAREST),5) for k in (4,5) for far in (True,False))
     T['art']=b''.join(spritebanks)
     return T,g

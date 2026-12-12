@@ -23,18 +23,6 @@ start:
  and #$fc
  ora #2
  sta $dd00
- lda #$33
- sta $01
- ldx #0
-copyfont:
- lda $d000,x
- sta $4800,x
- lda $d100,x
- sta $4900,x
- inx
- bne copyfont
- lda #$35
- sta $01
  lda #$02
  sta $d018
  lda #$18
@@ -55,9 +43,7 @@ clearstates:
  sta $5300,x
  inx
  bne clearstates
- jsr boothud
  lda #255
- sta hudmode
  ldx #3
 initcache:
  sta cacheart,x
@@ -122,7 +108,6 @@ mainloop:
  jsr geometry
  jsr roadpaint
  jsr actors
- jsr hud
  jsr present
  jmp mainloop
 nmi:
@@ -311,12 +296,15 @@ forward:
  beq lowx
  lda walklo+256,x
  sta i_dx
- lda walkhi+256,x
- jmp havex
+ jmp signx
 lowx:
  lda walklo,x
  sta i_dx
- lda walkhi,x
+signx:
+ txa
+ and #63
+ tax
+ lda walksign,x
 havex: sta i_dxh
  txa
  and #63
@@ -329,12 +317,15 @@ havex: sta i_dxh
  beq lowy
  lda walklo+256,x
  sta i_dy
- lda walkhi+256,x
- jmp havey
+ jmp signy
 lowy:
  lda walklo,x
  sta i_dy
- lda walkhi,x
+signy:
+ txa
+ and #63
+ tax
+ lda walksign,x
 havey: sta i_dyh
  clc
  lda pfx
@@ -681,6 +672,9 @@ flatz:lda #0
  rts
 geometry:
  jsr clearview
+ lda #255
+ sta prevside
+ sta lastdeck
  lda #0
  sta column
 nextcol:
@@ -773,59 +767,69 @@ gapyr:sta gapy
  asl
  asl
  sta errx
- lda camcell
- sta raycell
-rayloop:
- lda ax
- beq rayy
- lda ay
- beq rayx
+ lda stepy
+ sta rayadvance+1
+ lda #$e8
+ ldy stepx
+ bpl positivewall
+ lda #$ca
+positivewall:
+ sta faststep
+ ldx camcell
+ lda #0
+ sta nxsteps
+ sta nysteps
+ ldy ay
+ beq rayonlyx
  lda err
+rayloop:
  bpl rayy
 rayx:
- lda raycell
- clc
- adc stepx
- sta raycell
- tax
- lda city,x
+faststep:inx
+ ldy city,x
  bne hitx
- lda gapx
- clc
- adc #8
- sta gapx
- lda err
+ inc nxsteps
  clc
  adc errx
- sta err
  jmp rayloop
 rayy:
- lda raycell
+ sta err
+ txa
  clc
- adc stepy
- sta raycell
+rayadvance:adc #16
  tax
- lda city,x
+ ldy city,x
  bne hity
- lda gapy
- clc
- adc #8
- sta gapy
+ inc nysteps
  lda err
  sec
  sbc erry
- sta err
  jmp rayloop
-hitx:sta mat
+rayonlyx:
+ lda #255
+ bne rayx
+hitx:
+ sty mat
  lda #0
  sta side
- lda gapx
+ lda nxsteps
+ asl
+ asl
+ asl
+ clc
+ adc gapx
  ldx ax
  jmp getrange
-hity:sta mat
+hity:
+ sty mat
  lda #1
  sta side
- lda gapy
+ lda nysteps
+ asl
+ asl
+ asl
+ clc
+ adc gapy
  ldx ay
 getrange:
  tay
@@ -917,13 +921,13 @@ nearbytex:
  tax
  jsr elevlookup
  clc
- adc #30
+ adc #38
  jmp roofwithin
 aboveroof:
  tax
  jsr elevlookup
  sta temp
- lda #30
+ lda #38
  sec
  sbc temp
  bcs roofwithin
@@ -932,9 +936,9 @@ aboveroof:
  lda #0
  beq roofrow
 roofwithin:
- cmp #80
+ cmp #100
  bcc roofvisible
- lda #79
+ lda #99
 roofvisible:
  sta temp
  and #3
@@ -947,12 +951,12 @@ roofrow:
  ldx eye
  jsr elevlookup
  clc
- adc #30
- cmp #80
+ adc #38
+ cmp #100
  bcc basevisible
  lda #255
  sta basecut
- lda #19
+ lda #24
  bne baseok
 basevisible:
  sta temp
@@ -978,8 +982,8 @@ curbaxis:
  tay
  lda (tabptr),y
  clc
- adc #30
- cmp #80
+ adc #38
+ cmp #100
  bcs curbclipped
  sta temp
  and #3
@@ -991,25 +995,44 @@ curbaxis:
 curbclipped:
  lda #255
  sta curbcut
- lda #19
+ lda #24
 curbready:sta curbrow
- jsr drawcolumn
- jsr deck
- lda column
- cmp #8
- bcc outerpair
- cmp #32
- bcc singleray
-outerpair:
- and #1
- bne singleray
- inc column
- ldx column
+ asl
+ asl
+ ora curbcut
+ sta curbvalue
+ ldx #8
+ lda side
+ cmp prevside
+ bne straightcurb
  lda depth
- sta wallz,x
+ sec
+ sbc prevdepth
+ clc
+ adc #5
+ cmp #11
+ bcs straightcurb
+ lda curbvalue
+ sec
+ sbc prevcurb
+ clc
+ adc #8
+ cmp #17
+ bcs straightcurb
+ tax
+straightcurb:
+ lda edgeclass,x
+ clc
+ adc curbcut
+ sta curbindex
+ lda curbvalue
+ sta prevcurb
+ lda side
+ sta prevside
+ lda depth
+ sta prevdepth
  jsr drawcolumn
  jsr deck
-singleray:
  inc column
  lda column
  cmp #40
@@ -1057,6 +1080,18 @@ drawcolumn:
 sunwall:
  lda wallcolors,y
 walltone:
+ cpy #2
+ bne setwallpaint
+ ldx depth
+ cpx #42
+ bcs setwallpaint
+ lda ucoord
+ and #15
+ cmp #4
+ lda #3
+ bcs setwallpaint
+ lda #7
+setwallpaint:
  sta paint
  ; Patch the first instruction of the row past the wall to RTS for this column.
  ldx bot
@@ -1097,11 +1132,14 @@ restore:sta $ffff
  ora #$58
  sta destptr+1
  lda bgcolors,x
+ ora #8
  sta (destptr),y
 skiprim:
  ldx bot
  ldy basecut
- bmi wallend
+ bpl autojmp0wallend
+ jmp wallend
+autojmp0wallend:
  lda rowlo,x
  sta destptr
  lda rowhi,x
@@ -1109,8 +1147,16 @@ skiprim:
  lda baseedge,y
  ldy column
  sta (destptr),y
+ lda destptr+1
+ and #3
+ ora #$58
+ sta destptr+1
+ lda #8
+ sta (destptr),y
  cpx curbrow
- bcs wallend
+ bcc autojmp1wallend
+ jmp wallend
+autojmp1wallend:
  ldy #0
  lda ucoord
  and #3
@@ -1138,7 +1184,39 @@ lastpaver:
  sta destptr+1
  ldy curbcut
  bmi clippedpaver
- lda curbedge,y
+ ldy curbindex
+ lda curbmiddle,y
+ ldy column
+ sta (destptr),y
+ ldy curbindex
+ lda curbupper,y
+ beq belowkerb
+ sta temp
+ dex
+ cpx bot
+ beq noabove
+ lda rowlo,x
+ sta destptr
+ lda rowhi,x
+ sta destptr+1
+ ldy column
+ lda temp
+ sta (destptr),y
+noabove:
+ inx
+belowkerb:
+ cpx #24
+ bcs wallend
+ ldy curbindex
+ lda curblower,y
+ beq wallend
+ sta temp
+ inx
+ lda rowlo,x
+ sta destptr
+ lda rowhi,x
+ sta destptr+1
+ lda temp
  jmp putpaver
 clippedpaver:
  lda temp
@@ -1260,11 +1338,11 @@ smallz:
  ldx zdelta
  bmi groundup
  clc
- adc #60
+ adc #76
  rts
 groundup:
  sta ptemp
- lda #60
+ lda #76
  sec
  sbc ptemp
  bcs groundgood
@@ -1353,7 +1431,7 @@ singlestamp:
  lsr
  lsr
  lsr
- cmp #20
+ cmp #25
  bcs skipmark
  tax
  lda rowlo,x
@@ -1494,7 +1572,7 @@ dashglyph:
  sta lineerr
 dashdraw:
  ldx liney
- cpx #20
+ cpx #25
  bcs dashadvance
  lda rowlo,x
  sta destptr
@@ -1555,6 +1633,8 @@ actors:
  sta acount
  sta slot
  sta enmask
+ sta finepart
+ sta expmaskx
  sta expmask
  sta xmask
  sta atype
@@ -1575,6 +1655,29 @@ carpark:
 carangle:
  sta adir
  jsr offer
+ lda #0
+ sta finepage
+ lda #4
+ sta spritecap
+ lda sdrive
+ beq nofinecar
+ lda acount
+ beq nofinecar
+ lda adepth
+ cmp #15
+ bcs nofinecar
+ lda arot
+ cmp #3
+ bcc fineangle
+ cmp #14
+ bcc nofinecar
+ sec
+ sbc #11
+fineangle:
+ clc
+ adc #$60
+ sta finepage
+nofinecar:
  lda #1
  sta atype
  lda scopx
@@ -1627,7 +1730,7 @@ pedforward:
  sta propindex
 nextfurniture:
  lda acount
- cmp #4
+ cmp spritecap
  bcs sortactors
  ldy propindex
  ldx furnlist,y
@@ -1645,6 +1748,19 @@ nextfurniture:
  and #3
  bne nextfurniture
 sortactors:
+ lda #0
+ sta packedactors
+ sta outcount
+ sta finalhigh
+ sta finalwide
+ sta finaltall
+ lda finepage
+ beq sortnext
+ lda acount
+ cmp #4
+ bcc sortnext
+ inc packedactors
+sortnext:
  ldx #0
  lda #255
  sta best
@@ -1666,9 +1782,34 @@ selected:
  ldx actorid
  lda #255
  sta adepth,x
+ lda akind,x
+ cmp #3
+ bcc carorpair
+ lda packedactors
+ beq regularpair
+ jsr emitsingle
+ jmp sortnext
+carorpair:
+ lda akind,x
+ bne regularpair
+ lda finepage
+ beq regularpair
+ lda #1
+ sta finepart
  jsr sendsprite
+ jsr emitpair
  inc slot
- jmp sortactors
+ inc finepart
+ jsr sendsprite
+ lda #0
+ sta finepart
+ jmp advanceslot
+regularpair:
+ jsr sendsprite
+advanceslot:
+ jsr emitpair
+ inc slot
+ jmp sortnext
 actorsdone:rts
 offer:
  jsr project
@@ -1678,7 +1819,7 @@ offer:
  jsr elevation
  sta objz
  jsr groundy
- cmp #158
+ cmp #198
  bcs offdone
  ldx acount
  sta aby,x
@@ -1720,6 +1861,23 @@ hassize:
  bcs sizeok
  inc doubled
 sizeok:
+ lda doubled
+ sta widex
+ lda finepart
+ beq actorsource
+ lda #0
+ sta widex
+ lda finepage
+ sta srcptr+1
+ lda #0
+ ldx finepart
+ cpx #1
+ beq nearhalf
+ lda #128
+nearhalf:
+ sta srcptr
+ jmp pairsource
+actorsource:
  ldx actorid
  lda akind,x
  cmp #4
@@ -1854,12 +2012,38 @@ pairsource:
  lda expmask
  ora pairmask,x
  sta expmask
+ lda widex
+ beq noexpand
+ lda expmaskx
+ ora pairmask,x
+ sta expmaskx
 noexpand:
  ldx actorid
  lda abx,x
  sta objpx
  lda abxh,x
  sta objpxhi
+ lda finepart
+ beq centeredpair
+ cmp #2
+ beq rightpair
+ lda objpx
+ sec
+ sbc #24
+ sta objpx
+ lda objpxhi
+ sbc #0
+ jmp finecenter
+rightpair:
+ lda objpx
+ clc
+ adc #24
+ sta objpx
+ lda objpxhi
+ adc #0
+finecenter:
+ sta objpxhi
+centeredpair:
  lda akind,x
  tay
  lda actorcolors,y
@@ -1869,16 +2053,19 @@ noexpand:
  beq onesize
  lda aby,x
  clc
- adc #30
+ adc #14
  sta ypos,y
+ lda widex
+ beq zerooffset
  lda #-24
  sta offsetx
  jmp spcoord
 onesize:
  lda aby,x
  clc
- adc #48
+ adc #32
  sta ypos,y
+zerooffset:
  lda #0
  sta offsetx
 spcoord:
@@ -1899,7 +2086,7 @@ spbits:
  ora firstbit,y
  sta xmask
 spsecond:
- lda doubled
+ lda widex
  beq narrow
  lda #48
  bne pluswidth
@@ -1928,7 +2115,7 @@ setmasks:
  ldx #5
 maskloop:
  lda maskoffset,x
- ldy doubled
+ ldy widex
  beq maskoffsetok
  asl
 maskoffsetok:
@@ -2029,143 +2216,167 @@ copyrightside:
  cpy #127
  bne copyrightside
  rts
-hud:
- lda sdrive
- cmp hudmode
- beq dashboard
- sta hudmode
- jsr modehud
-dashboard:
- lda sdrive
- beq locname
- lda sspd
- bpl speedval
- lda #18
- bne setspeed
-speedval:
- ora #48
-setspeed:
- sta $4770+15
- lda sspd
- bpl gaugepositive
- lda #1
-gaugepositive:
- sta temp
- ldx #6
-gaugeloop:
- cpx temp
- lda #27
- bcs gaugeempty
- lda #28
-gaugeempty:
- sta $4781,x
- dex
- bpl gaugeloop
-locname:
- lda syaw
+emitpair:
+ ldy outcount
+ ldx slot
+ lda sptrval,x
+ sta fptr,y
  clc
- adc #16
+ adc #1
+ sta fptr+1,y
+ lda xpos,x
+ sta fxpos,y
+ lda xpos2,x
+ sta fxpos+1,y
+ lda ypos,x
+ sta fypos,y
+ sta fypos+1,y
+ lda scolor,x
+ sta fcolor,y
+ sta fcolor+1,y
+ lda firstbit,x
+ and xmask
+ beq rightxflag
+ lda finalhigh
+ ora bitval,y
+ sta finalhigh
+rightxflag:
+ lda nextbit,x
+ and xmask
+ beq expansionflags
+ lda finalhigh
+ ora bitval+1,y
+ sta finalhigh
+expansionflags:
+ lda bitval,y
+ ora bitval+1,y
+ sta tmp
+ lda expmask
+ and pairmask,x
+ beq paircompact
+ lda finaltall
+ ora tmp
+ sta finaltall
+paircompact:
+ lda expmaskx
+ and pairmask,x
+ beq pairdone
+ lda finalwide
+ ora tmp
+ sta finalwide
+pairdone:
+ inc outcount
+ inc outcount
+ rts
+emitsingle:
+ ldx actorid
+ lda akind,x
+ cmp #3
+ bne singleprop
+ lda #$94
+ ldy best
+ cpy #37
+ bcs stepframe
+ clc
+ adc #2
+ cpy #22
+ bcs stepframe
+ clc
+ adc #2
+stepframe:
+ sta singleid
+ lda stime
  lsr
  lsr
- lsr
- lsr
- lsr
+ and #1
+ clc
+ adc singleid
+ jmp singleptr
+singleprop:
+ sec
+ sbc #4
+ asl
+ clc
+ adc #$9a
+ ldy best
+ cpy #28
+ bcs singleptr
+ clc
+ adc #1
+singleptr:
+ ldy outcount
+ sta fptr,y
+ lda akind,x
  tax
- lda head1,x
- sta $4770+35
- lda head2,x
- sta $4770+36
- lda sy
- cmp #88
- bcc checkalley
- ldx sx
- lda ramp,x
- beq northroad
- ldx #0
- beq placename
-northroad:ldx #12
- bne placename
-checkalley:
- cmp #64
- bcc lowarea
- cmp #72
- bcs lowarea
- lda sx
- cmp #40
- bcc lowarea
- cmp #89
- bcs lowarea
- ldx #24
- bne placename
-lowarea:ldx #36
-placename:
- ldy #0
-nameloop:
- lda names,x
- sta $4428+23,y
- inx
- iny
- cpy #12
- bne nameloop
+ lda actorcolors,x
+ sta fcolor,y
+ ldx actorid
+ lda best
+ cmp #15
+ bcs singlenormal
+ lda bitval,y
+ ora finalwide
+ sta finalwide
+ lda bitval,y
+ ora finaltall
+ sta finaltall
+ lda aby,x
+ clc
+ adc #14
+ sta fypos,y
+ lda #0
+ beq singlepos
+singlenormal:
+ lda aby,x
+ clc
+ adc #32
+ sta fypos,y
+ lda #12
+singlepos:
+ clc
+ adc abx,x
+ sta fxpos,y
+ lda abxh,x
+ adc #0
+ and #1
+ beq singleready
+ lda finalhigh
+ ora bitval,y
+ sta finalhigh
+singleready:
+ inc outcount
  rts
 present:
- ; Both the sprite bank and the view are ready before the video registers change.
  ldx #0
 publish:
  @publish
  inx
- cpx #200
+ cpx #250
  bne publish
- ldx #0
- ldy #0
-pointers:
- lda sptrval,x
- sta $43f8,y
- sta $47f8,y
- clc
- adc #1
- sta $43f9,y
- sta $47f9,y
- iny
- iny
- inx
- cpx #4
- bne pointers
- ldx #0
- ldy #0
-spregs:
- lda xpos,x
+ ldx #7
+ ldy #14
+writesprites:
+ lda fptr,x
+ sta $43f8,x
+ sta $47f8,x
+ lda fxpos,x
  sta $d000,y
- lda ypos,x
+ lda fypos,x
  sta $d001,y
- lda xpos2,x
- sta $d002,y
- lda ypos,x
- sta $d003,y
- iny
- iny
- iny
- iny
- inx
- cpx #4
- bne spregs
- ldx #0
- ldy #0
-spcols:
- lda scolor,x
- sta $d027,y
- sta $d028,y
- iny
- iny
- inx
- cpx #4
- bne spcols
- lda xmask
+ lda fcolor,x
+ sta $d027,x
+ dey
+ dey
+ dex
+ bpl writesprites
+ lda finalhigh
  sta $d010
- lda expmask
+ lda finaltall
  sta $d017
+ lda finalwide
  sta $d01d
- lda enmask
+ ldx outcount
+ lda activebits,x
  sta $d015
  lda backflag
  sta $d018
@@ -2211,6 +2422,9 @@ deckstart:
  lda rayang
  lsr
  lsr
+ cmp lastdeck
+ beq deckresume
+ sta lastdeck
  tax
  lda fxlo,x
  sta fpx
@@ -2220,17 +2434,23 @@ deckstart:
  sta fpy
  lda fyhi,x
  sta fpy+1
- lda #20
+ lda #0
+ sta deckcount
+ lda #25
  sta floorlim
  lda #1
  sta fidx
-deckslice:
+deckresume:
  ldy fidx
+ cpy #16
+ bcc deckslice
+ jmp deckpaint
+deckslice:
  lda fdist,y
  cmp rawdist
- bcc autojmp3deckno
- jmp deckno
-autojmp3deckno:
+ bcc newsample
+ jmp deckpaint
+newsample:
  lda (fpx),y
  clc
  adc camx
@@ -2301,8 +2521,41 @@ plainroad:
  bcs plaindeck
  lda #90
 plaindeck:
+ ldx deckcount
+ sta stripglyph,x
+ lda deckrow
+ sta striptop,x
+ lda floorlim
+ sta stripend,x
+ ldy fidx
+ lda fdist,y
+ sta stripdepth,x
+ inc deckcount
+updatedeck:
+ lda deckrow
+ sta floorlim
+pastslice:
+ inc fidx
+ inc fidx
+ ldy fidx
+ cpy #16
+ bcs deckpaint
+ jmp deckslice
+deckpaint:
+ lda #0
+ sta stripidx
+nextstrip:
+ ldy stripidx
+ cpy deckcount
+ bcs deckno
+ lda stripdepth,y
+ cmp rawdist
+ bcs deckno
+ lda stripglyph,y
  sta floorstyle
- ldx deckrow
+ lda stripend,y
+ sta striplimit
+ ldx striptop,y
 deckfill:
  lda rowlo,x
  sta destptr
@@ -2311,17 +2564,15 @@ deckfill:
  ldy column
  lda floorstyle
  sta (destptr),y
+ lda destptr+1
+ and #3
+ ora #$58
+ sta destptr+1
+ lda #8
+ sta (destptr),y
  inx
- cpx floorlim
+ cpx striplimit
  bcc deckfill
-updatedeck:
- lda deckrow
- sta floorlim
-pastslice:
- inc fidx
- inc fidx
- lda fidx
- cmp #16
- bcs deckno
- jmp deckslice
+ inc stripidx
+ jmp nextstrip
 deckno:rts
