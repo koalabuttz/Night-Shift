@@ -1,85 +1,87 @@
-# Night Shift • Residents
+# Night Shift • Joyride
 
-**Start with the 16,384-person city.** Drive the same route in the 32,768-person build and look at the sidewalks. Doubling the population gained 0.86 pedestrian sprites per sampled view and cost another 10,944 CPU cycles per main loop on average. At this point I would spend the next few kilobytes on more ways for people to react to you.
+**Start a fresh drive in [the offline player](Night-Shift-Joyride.html) and select Play taxi demo.** Touch a driving control or press an arrow at any point to take over. The demo is 424 ticks of joystick input applied to the game. No events are scripted into the city. Watch the yellow taxi take the elevated road, break two street props, raise three stars and end up pinned near the starting point. See if you can lose the patrol before the last turn.
 
-Both disks target a standard 64 KB machine. No RAM expansion, model or network service runs in the game. This is an experimental build. I tested native code on a simulated CPU, with a separate memory and I/O model and a substitute for the KERNAL file interface. Physical hardware, real drive firmware, raster timing and sustained frame rate remain unverified.
+[Watch the accelerated drive with sound](Night-Shift-Joyride.mp4) or [watch the estimated CPU-paced drive](Night-Shift-Joyride.gif). Both use the same tape. The sound track interprets the program’s SID register changes.
 
-![A 32K drive around the quay](Night-Shift-Residents.gif)
+## Play on a C64
 
-## Play on the street
+Use a writable copy of [the game disk](Night-Shift-Joyride.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Joyride.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
 
-Mount a writable **copy** of Night-Shift-Residents-16K.d64 or Night-Shift-Residents-32K.d64 as device 8. Type `LOAD"*",8,1`, then `RUN`. Each equivalent PRG is included. You still need a disk for saves. Use a joystick in port 2. Center the stick and release fire when pressing a key. Hold keys until the game responds, then release.
+| Action | C64 | Offline player |
+| --- | --- | --- |
+| Accelerate or walk forward | Up | GO, W or ↑ |
+| Brake, then reverse | Down | BRAKE, S or ↓ |
+| Turn | Left or right | A and D or ← and → |
+| Leave a slow car or take the nearest car | Tap fire | EXIT or ENTER, Space or E |
+| Handbrake | Hold fire at speed while turning | SLIDE, Space or E |
+| Wave to the nearest person | Space | Wave or X |
+| Check nearby people and pause | F1, then F1 again | Ledger or 1 |
+| Jump half a day on the resident clock | F3 | +12 h or 3 |
+| Write a save / restore one | F5 / F7 | Save / Load or 5 / 7 |
+| Pause without opening the ledger | — | Pause or P |
 
-| Input | Result |
-| --- | --- |
-| Up, down, left, right | Accelerate, brake or reverse, steer. Walk and turn on foot. |
-| Fire | Leave your car or return to it when close. |
-| F1 | Pause and inspect the pedestrians in view. Press F1 again to return. |
-| Space | Wave to the pedestrian marked > when close enough. A first wave pauses them briefly. Later departures shift by five to eight steps. |
-| F3 | Advance the resident clock by half a day. The car and patrol stay where they are. |
-| F5 | Save to drive 8. Wait for green before removing the disk. |
-| F7 | Load the newest valid city on the disk for this profile. |
+Release the stick before using function keys. The native game polls keys once per rendered frame. Hold the key until the game responds, then release it. Joystick input runs on a faster clock. Black borders flash green on successful disk access, red after a failure. Space also flashes green for a new acquaintance, cyan for someone who recognizes you and red if nobody can answer.
 
-Green indicates success. Cyan after a wave means you already know each other. Red can mean no one is in reach, a recent wave is still active or a disk operation failed. The keyboard is sampled once per completed render. A quick tap can be missed.
+### Three things to try
 
-The F1 ledger uses hexadecimal. ID identifies the resident, RT their route, X and Y their coordinates, SLOT their place in the timetable, MO the raw profile byte and GO their preferred transport. A star marks a memory. A familiar coat briefly flashes white. People all walk in this build. Transport is profile data for a future system. The first encounter can hold one person at a time. Wait for the pause to finish before waving again.
+1. Exit the pink coupe immediately. Walk straight ahead for a little under a second and get into the yellow taxi. The patrol responds to taking a car for the first time. Returning to one you have already used is safe.
+2. Enter the raised road at speed. Begin turning before the intersection, hold fire and left for a short beat, then release both. The heading changes before the direction of travel catches up. Allow room for the steering to unwind. Compare the taxi with the green compact.
+3. Try the middle cross street. At long range each tick counts toward escape. When the patrol is close, a blocked sight line counts twice. Cyan stars mean the escape timer is counting down. Clear sight at close range resets it. Staying pinned for 40 ticks earns an arrest and a brief stop. Red stars indicate the stop. The lightning bolt marks damage. After three impacts a red bolt signals a lower top speed.
 
-## Meet #4826
+## What the city simulates
 
-The two disks ending in **-Reunion.d64** each contain their own prewritten test save. Boot one, press F7 and then F1 promptly. Look for #4826 with a star. Resume and press F3 to see the return journey. The clock keeps moving between keystrokes. Load again to repeat. If the save cannot be read, the exact same file is also available through the atlas.
+Seven vehicles share four sets of handling characteristics. A coupe, a taxi and a panel van start stationary. Four other cars follow two loops in opposite directions. They check the next step and wait behind obstacles. Taking a moving car removes it from automatic traffic. The patrol is an additional vehicle. It changes from a circuit to pursuit through the cross streets, accelerating as the star count rises. Three samples along the line between the two positions approximate visibility. Its navigation is local and can get stuck. It does not plan a guaranteed shortest path.
 
-Open **Night-Shift-Residents.html** offline for an easier comparison. It opens at midnight in world 9358. Jump 12 hours without waving and note (109, 48). Reset #4826, wave and jump 12 hours again. The same person is now at (109, 42). The load test save button imports the native 16K record at the first encounter. You can open either Reunion disk or a saved game copy, tap a walker, enter an ID or scrub the day. A new seed resets the memories. The map can wave from any distance. Its controls operate on a copy in the tab.
+The rear view of the controlled vehicle gets a model-specific roof, lamp or spoiler treatment. Turning and distant views share artwork and use per-car paint. Body heading, grip, camera direction and movement direction are separate. The model uses fixed-point arcade handling. Contact causes damage, a brief recoil or a traffic stop. Collision handling is approximate, and close vehicles can overlap. Ten street props can disappear on contact and stay down. There are no debris physics or rebuild cycles. The game has one neighborhood, no mission structure and no loading transitions while driving.
 
-The real experiment in [reunion.py](reunion.py) used the game program twice per profile. In the control run, the resident was 23 steps into the walk home. In the other run we waved, wrote a 64-byte file, went to another block, cold-booted from the PRG, read the file and used F3. That walker was 17 steps into the same trip. The difference came from the remembered greeting. See [the log](results/reunion.txt) and [the two native](results/control.png) [screens](results/later.png).
+The resident compiler keeps one quarter of the original departure slots. Each of 8,192 people retains their stable identity and one greeting bit. Nearby walkers step aside from the player’s moving car when the destination is clear. This is a local reaction. They resume their timetable after the car passes. The ledger shows hexadecimal ID, route, coordinates, slot, profile byte, travel preference and memory. Preference is descriptive. Residents still travel on foot.
 
-## How many people are there?
+Eight hardware sprites cover the entire scene. The detailed car can take four. Ordinary vehicles use a pair, people and props use one each. The player and patrol take priority. Busy views can omit or overlap people and props. The new dashboard also takes five character shapes from the sky dictionary.
 
-| Quantity | 16,384 build | 32,768 build |
+## Persistence
+
+Use a separate, writable game disk. The save files are NSJOYRIDEA and NSJOYRIDEB on device 8. Do not use these names for other files. The program checks two records, selects the newest valid one, recycles the older recognized slot and verifies a new write by reading it back. A corrupted slot can block subsequent saves. Preserve backups and start a fresh disk before the 16-bit save counter wraps. Earlier Residents saves use a different format.
+
+A hundred-byte header holds player, clock, seed, greeting, fleet, damage, broken objects and pursuit state. It is followed by a 1,024-byte greeting bitmap. Zero runs are encoded across both regions and two rolling checksum bytes follow. The archive code and the staged memory transfers run on the CPU. KERNAL file calls are substituted in the tests and browser. The archive is experimental on real hardware.
+
+In the browser, Save stores those sequential byte streams in local storage where available. Save with the page open, then use Backup under How to play to export a JSON copy. Open backup reads into the current tab. Save again to keep an imported game. New drive changes the city seed and resets the active session. It leaves the save slots available. This is an offline HTML file. Open it in a browser with JavaScript enabled. It needs no network and no model.
+
+## Measurements
+
+**The 12–15 FPS goal remains open.** The main loop alone looks slightly cheaper in a fixed view. Including simulation interrupts changes the result. The same joystick tape produced 99 completed Joyride frames in 16.96 seconds at the higher CPU budget and 86 at the lower one. The previous 16K program completed 103 at the higher budget. Its game rules produce a different trip under the same inputs.
+
+| Test | Residents 16K | Joyride |
 | --- | ---: | ---: |
-| Stable identities in one world | 16,384 | 32,768 |
-| Citywide walking at once, mean | 86.25 | 172.50 |
-| Walking range for seed 9358, no waves | 74–101 | 157–186 |
-| Departure candidates per view | 24 | 48 |
-| Walking on six queried routes, mean | 15.55 | 32.45 |
-| Pedestrian sprites submitted, mean | 3.52 | 4.38 |
-| Sampled zero-pedestrian views out of 128 | 9 | 7 |
-| Main loop cycles, mean | 155,518 | 166,462 |
-| Main loop cycles, 95th percentile | 192,560 | 204,650 |
-| Largest sampled loop | 199,773 | 211,462 |
-| Mean increase over North Quay | 7.45% | 15.01% |
-| PRG size in bytes | 35,531 | 35,526 |
+| Mean main-loop cycles over 128 matched views | 155,518 | 154,146 |
+| Peak sampled main loop | 199,773 | 202,643 |
+| Mean pedestrians submitted | 3.52 | 1.85 |
+| Mean vehicle actors submitted | 0.82 | 1.35 |
+| Mean interrupt cycles over the tape | 317 | 1,264 |
+| Redraws per second at 19,700 cycles per interrupt | 6.07 | 5.84 |
+| Redraws per second at 17,200 cycles per interrupt | — | 5.07 |
 
-The population is the number of distinct people whose identity, current routine and greeting history can be recovered. Everyone has a stable ID and one independently writable bit. People share 32 routes and pairs of endpoints. Off-camera time passes by calculation. At home and at work, the game records a logical state at the door. There are no simulated interiors, independent minds, free navigation, pedestrian collision avoidance, conversations or personal vehicles. Two people can occupy the same point. An old acquaintance can also be dropped from a busy street by the sprite budget.
+The CPU tests use py65 with banked I/O, 50 interrupt requests per simulated second and 25 physics ticks per second. The two instruction budgets are sensitivity tests. They do not simulate VIC bus arbitration, raster artifacts or drive timing. The GIF uses complete native screens from the higher-budget trace. The MP4 and default web player decouple display speed from the CPU limit, allowing one render per game tick. Preview 5 Hz in the browser spaces redraws five ticks apart. The radar, textual status and touch controls live outside the native 320 × 200 display. The web audio engine and MP4 approximate three SID voices separately.
 
-The small build keeps even departure slots from the same world. IDs can span 0000–7FFF in either build. A matching seed keeps the same identity on the same route. Both profiles reserve the full 4,096-byte bitmap under I/O to preserve indexing. Half the bits go unused in 16K. The 32K result is the largest configuration tested in this design. It does not establish a general C64 limit. At this same four-kilobyte budget, two independent bits each would fit 16,384 people, or a full byte each would fit 4,096. Those richer profiles remain future work.
+The renderer spent roughly 100,000 cycles on geometry and street columns alone per matched view. That already exceeds an 82,000-cycle budget for 12 frames per second at the higher synthetic clock. Improving that stage is the next performance priority.
 
-### Where the work goes
+## Implementation and tests
 
-1. [The host compiler](fine/block/citizens.py) checks every point on 32 straight or bent walks against the street map and storefront. It ranks routes for each of 64 sectors. Four paths missed 43 of 1,380 same-sector samples. Six covered all of them. A route seen across a sector boundary can still be omitted.
-2. A seed-keyed permutation assigns the 32 × 1,024 route and departure pairs to unique 15-bit IDs. The seed comes from the CIA timer on startup and can repeat. The tests fix it to 9358 or 3A7C. The identity byte mix determines coat, time offset, transport preference and the size of a learned delay. [The ID lookup](fine/block/query.asm) can recover any resident without the camera.
-3. [The street query](fine/block/residents.asm) works backward from the clock. A day spans 65,536 simulation ticks. At 25 ticks per second that is 43 minutes 41.44 seconds. One step lasts four ticks. Departures are spaced 16 steps apart with up to seven steps of jitter. Even the longest walk plus jitter and learned delay takes at most 63 steps. Checking four slots in each direction covers all possible walkers on one selected route. Six routes give 48 candidates. Skipping odd slots halves that number. The count stays bounded even when every visitor has been greeted.
-4. The car, patrol and avatar get first use of the eight sprites. A detailed coupe takes four, a patrol takes two. Pedestrians compete for the remaining slots and have priority over props. With the detailed car visible that usually leaves two to four slots. Up to seven were submitted on foot. Eight were possible in one sampled driving view with the car clipped out. Sprites can be occluded or overlap. The game shares car artwork with the patrol and uses smaller street props to make room.
-5. [The archive](fine/block/archive.asm) stores a 33-byte header plus the encounter bitmap with zero runs compressed, followed by two rolling checksum bytes. The header includes clock, seed, player and patrol state, the pending encounter and number met. There are two alternating SEQ files on device 8. The 16K names are NSCITY16KA and NSCITY16KB, and 32K uses NSCITIZENA and NSCITIZENB. Keep those names free on a game disk. Loading checks both files. Saving recycles the older recognized slot and verifies by reading it again. A damaged file which occupies a slot can prevent a later save. Keep backups. Use a fresh disk copy before the 16-bit save counter wraps.
+- [Compiler integration](joy/block/ride.py) composes the original renderer with the new modules. [Driving](joy/block/drive.asm) occupies RAM under I/O from $D000 through $DB34, with $DC00–$DFFF used for greetings. [The IRQ wrapper](joy/block/motor.asm) switches I/O out for physics, restores it before writing SID registers and returns to the renderer. No RAM expansion is used.
+- [Vehicle art](joy/block/trim.py), [traffic projection](joy/block/street.asm), [pedestrian reaction](joy/block/dodge.asm) and [instrument glyphs](joy/block/dashboard.asm) supply the street-level changes. [Generated assembly](joy/block/.build/compiled.asm) and [the memory layout](joy/block/.build/layout.json) accompany the source.
+- [Fixed view results](proof/measure.txt) and [all 256 samples](proof/poses.csv) compare 128 poses per build. All 40 wall-depth bytes matched per pose. This tests geometry. The new sprites and dashboard intentionally change screen pixels.
+- [Interrupt trace](proof/timing.jsonl), [initial gameplay checks](proof/lab.txt), [resident checks](proof/memory.txt), [storefront regressions](proof/shops.txt) and [mixed driving input](proof/fuzz.txt) cover the release. The 12,000-tick mixed input test checks player and car positions on every tick and the sprite budget on every fifth tick. It does not exhaust possible interactions.
+- [The web host](core.js) executes the packed C64 program with a generated opcode dispatcher. It implements the game’s required instructions and file service. It is not a general C64 emulator. [Parity checks](proof/parity.txt) compare RGB hashes, state and saved bytes against py65. [Touch tests](proof/browser.txt) and [the takeover check](proof/demo.txt) used Chromium with simulated mobile viewports and touch, without a physical phone.
+- [The joystick tape](tour.json) contains button mask and duration pairs. Up, down, left, right and fire use 1, 2, 4, 8 and 16. [The event trace](proof/tour.csv) records the 424 ticks.
 
-### What we measured
+## Rebuild
 
-[capacity.py](capacity.py) boots each disk program using py65, then injects 128 matched views, spanning 16 positions or modes and eight time and heading variations. It checks that all 40 wall-depth bytes match the previous North Quay build and that each selected walker matches an independent forward timetable. The baseline mean was 144,733 cycles. The table includes the complete main loop excluding interrupt time and VIC bus stalls. Cost changes include the rendering tradeoffs. The 1K–8K rows in [the full sweep](results/capacity.json) are experimental slot filters in the 32K program. They have no separate disk images. The 16K and 32K rows use their actual release programs. See [all samples](results/trials.csv).
-
-The cycle counts are nominal CPU instruction costs. The highest observation depends on the route. The scripted drive reached 199,336 and 211,631 cycles respectively. The animation decodes the screen, character data, colors and sprites from 73 finished 32K game loops at five-tick sample intervals. Its playback cadence is fixed. The camera and renderer are native game code. The overhead atlas is a host visualization. Its geometry and timetable come from the same compiled city.
-
-### Reproduce
-
-Use Python 3.12 with the packages in requirements-measured.txt and Node.js for the atlas tests. From this folder run the following commands.
+Use Python 3.12, Node.js 24 and the versions in requirements-measured.txt. The play directory contains the previous comparison program. The joy directory contains Joyride. The build regenerates the disk, standalone PRG and web player and checks their hashes.
 
 ```sh
 python3 -m pip install -r requirements-measured.txt
-./build.sh
-./verify.sh
+./build-all.sh
+./verify-all.sh
 ```
 
-The full game source is under play/block for 16K, fine/block for 32K and north/block for the original comparison. Each build writes the packed disk and assembly listing. The build script checks all three disk hashes. The verification script regenerates the reports, releases, demo saves, drive capture and atlas. The generated HTML is self-contained.
-
-- [Independent lookup checks](verify_people.py) covered every ID once in each of two worlds at varied offsets from departure, first with empty memory, then full memory. [The city census](census.py) counts walking intervals throughout a day. It checks 12 clock positions per seed and population against full enumeration.
-- [Keyboard and disk tests](persistence.py) cover the newest record, write protection, corruption, truncation and every memory bit set across cold boots. The byte stream and archive decisions run on the emulated CPU. The KERNAL calls are intercepted by a file double. The simulated drive cannot establish real IEC behavior, media safety or power loss recovery.
-- [IRQ checks](interrupted.py) interleave interrupts with rendering across the 16-bit clock rollover using two synthetic CPU budgets. [Replay](replay.py) injects joystick input. The storefront tests run 22,784 ray and 896 collision comparisons per release.
-- [The atlas checks](atlas_test.py) use Node with simulated DOM controls to compare 4,100 queries with Python, import both SEQ files and both demo disks, and repeat the greeting experiment. A browser layout test remains open. Optional @napi-rs/canvas renders the test map. The atlas itself needs only a browser.
+To regenerate the MP4, set VIDEO=1 when running verify-all.sh with ffmpeg installed. To include the browser checks, install Playwright for Python and set BROWSER to the full path of a Chromium executable. The browser tests use timing-sensitive input. A busy host can change the walking distance in the taxi test.

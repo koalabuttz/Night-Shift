@@ -121,8 +121,13 @@ def sky(T,glyphs,codes):
     while len(chosen)<min(len(items),len(codes)):
         chosen.append(int(np.argmax(np.min(dif[:,chosen],axis=1)*np.sqrt([counts[a] for a in items]))))
     # Share exact bitmaps with the pavement, reserving the lamp and sun.
-    have={bytes(glyphs[k*8:k*8+8]):k for k in range(1,192) if k not in codes and k not in (59,84)}
-    print('Sky dictionary',len(chosen),'with',sum(items[t] in have for t in chosen),'shared tiles')
+    have={bytes(glyphs[k*8:k*8+8]):k for k in range(1,192) if k not in codes and k not in T["hudcells"] and k not in (59,84)}
+    while sum(items[t] not in have for t in chosen)>len(codes):
+        keep=set(items.index(patterns[y*128+x]) for y in range(6) for x in range(17,23))
+        remove=min((i for i in chosen if i not in keep and items[i] not in have),
+             key=lambda i:counts[items[i]]*min(dif[i,k] for k in chosen if i!=k))
+        chosen.remove(remove)
+    print('Sky dictionary' ,len(chosen),'with',sum(items[t] in have for t in chosen),'shared tiles')
     assert sum(items[t] not in have for t in chosen)<=len(codes)
     ids=[have[t] if t in have else codes.pop(0) for t in (items[u] for u in chosen)]
     for i,n in zip(chosen,ids):glyphs[n*8:n*8+8]=items[i]

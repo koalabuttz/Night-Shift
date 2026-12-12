@@ -1,12 +1,12 @@
 def page():
-    rows={1:'NIGHT SHIFT    /    16384 RESIDENTS',
+    rows={1:'NIGHT SHIFT    /    JOYRIDE  8192',
           3:'SEED        CLOCK        MET',
           5:'  ID     RT   X  Y    SLOT  MO  GO   MET',
           15:'> NEAREST    * REMEMBERS YOU',
           16:'GO  B BUS  C CAR  V VAN  T TAXI',
-          18:'SPACE  WAVE       F3  SKIP HALF A DAY',
+          18:'FIRE  ENTER / EXIT     HOLD TO SLIDE',
           20:'F5  SAVE     F7  LOAD     DRIVE 8',
-          21:'GREEN OK     RED FAILED OR TOO FAR',
+          21:'SPACE  WAVE       F3  SKIP HALF A DAY',
           23:'F1  RETURN TO THE STREET'}
     out=[]
     for i,text in rows.items():

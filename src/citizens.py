@@ -141,8 +141,8 @@ personpaint:
     src='.org $0a00\n'+(ROOT/'archive.asm').read_text()+'\narchiveend:\n'+src
     for name,swap in [('@stage',False),('@unstage',True)]:
         lines=[]
-        for j in range(16):
-            a,b=0xd0+j,(0x40 if j<8 else 0x4c)+j
+        for j in range(4):
+            a,b=0xdc+j,0x40+j
             if swap:a,b=b,a
             lines.extend([f"lda ${a:02x}00,x",f"sta ${b:02x}00,x"])
         src=src.replace(name,'\n'.join(lines))

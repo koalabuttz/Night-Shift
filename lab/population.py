@@ -1,7 +1,7 @@
 """Independent forward timetable, for differential testing of the native inverse index."""
 import json,sys
 from pathlib import Path
-world=json.loads(Path('fine/block/.build/city.json').read_text())
+world=json.loads(Path('joy/block/.build/city.json').read_text())
 M=world['mix']
 def encoded(seed,line,n):
     key=line*4+(n>>8)
@@ -36,19 +36,3 @@ def at(seed,t,uid,met=False,frozen=None):
 def commute(seed,uid):
     r,n=decode(seed,uid)
     return 4*((16*n+M[(uid+uid//256)&255]%8-M[r^(seed&255)]//4)%16384)
-def indexcoverage():
-    r=world['ranks']
-    for count in [4,6,8]:
-        origins=set()
-        for i,v in enumerate(world['grid']):
-            if v:continue
-            origins.update(r[i%16//2+8*(i//32)][:count])
-        print(count,'paths per cell. Distinct routes reachable',len(origins))
-        valid=hidden=0
-        for j,(x,y,a,b,_) in enumerate(world['paths']):
-            for p in range(1+abs(x-a)+abs(y-b)):
-                u,v=coords(j,p)
-                valid+=1
-                if j not in r[u//16+8*(v//16)][:count]:hidden+=1
-        print('Same-cell walking samples missing:',hidden,'/',valid)
-if __name__=='__main__':indexcoverage()

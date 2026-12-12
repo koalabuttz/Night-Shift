@@ -33,13 +33,3 @@ def display(b):
     iy,ix=iy[good],ix[good]
     out[iy+y,ix+x]=np.array([0,reg[37],reg[39+i],reg[38]])[pic[iy,ix]]
  img=Image.fromarray(out.astype('uint8'));img.putpalette(bytes.fromhex(PALETTE));return img.convert('RGB')
-VIEWS=[(97,34,0,1),(95,39,156,1),(34,23,64,1),(65,100,64,1),(100,52,64,0),(96,68,128,1),(48,100,76,1),(32,58,0,1),(97,34,224,1),(99,94,180,1),(27,18,64,1),(78,68,212,0)]
-def test(name,views=VIEWS,scale=1,cols=3):
- b=Build(name)
- out=Image.new('RGB',(cols*324-4,((len(views)+cols-1)//cols)*204-4),'#16161e')
- for i,v in enumerate(views):
-    times,_,_=b.frame(('preview',*v),i)
-    print(v,times[6],b.read('camx'),b.read('camy'))
-    out.paste(display(b),((i%cols)*324,(i//cols)*204))
- out.resize(tuple(s*scale for s in out.size),Image.Resampling.NEAREST).save(name+'.png')
-if __name__=='__main__':test(sys.argv[1])

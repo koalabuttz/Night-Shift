@@ -108,8 +108,12 @@ src=streetc.flip(src)
 T['reuse_mask']=bytes(40)
 from citizens import adapt
 src=adapt(src,T,D,pointers)
+import ride
+src=ride.drive(src,T,D,pointers)
 _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
 code_end=trial['mainend']
+print('Simulation end',hex(trial['driveend']))
+assert trial['driveend']<=0xdc00
 print('Ledger end',hex(trial['bookend']))
 print("native code ends",hex(code_end))
 print('Archive end',hex(trial['archiveend']))

@@ -95,7 +95,13 @@ def install_art(T):
     # Old concrete, reflector and deck seam slots return to the panorama.
     codes.extend([60,88,90])
     print('Tiles available for sky',len(codes))
+    T['hudcells']=bytes(codes[-5:])
+    del codes[-5:]
     sky(T,glyphs,codes)
+    for idx,data in zip(T['hudcells'],[
+        [0,60,66,189,153,66,60,0],[0,0,30,62,60,124,120,0],[0,0,30,2,4,64,120,0],
+        [0,16,56,254,124,56,108,68],[0,12,24,48,126,12,24,48]]):
+        glyphs[8*idx:8*idx+8]=bytes(data)
     # The all-ink cell in the disk of the sun needs its own index so it
     # need never share its color with a patch of violet sky.
     for j in range(6):

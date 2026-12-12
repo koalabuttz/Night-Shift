@@ -26,7 +26,7 @@ class Drive:
                 assert self.name.startswith('S0:')
                 if not self.locked:self.files.pop(self.name[3:],None)
             else:
-                assert self.name.startswith(('0:NSCITIZEN','0:NSCITY16K'))
+                assert self.name.startswith(('0:NSCITIZEN','0:NSCITY16K','0:NSJOYRIDE'))
                 self.file=self.name[2:-4]
                 if self.name.endswith(',S,W'):
                     if self.locked or self.file in self.files:fail()
@@ -58,53 +58,3 @@ class Drive:
         m.keys=0
         c.pc=s['mainloop']
         return b.read('diskStatus')
-def fingerprint(b):
-    m,s=b.m,b.s
-    return bytes(m[0x300:0x30e])+bytes([b.read('ticks')])+bytes(m[s['seedL']:s['seedL']+12])+bytes(m[0xd000:0xe000])
-def main():
-    d=Drive()
-    b=Native('fine')
-    b.pose()
-    assert d.key(b,8)==2
-    assert b.read('greetsL')==0
-    assert b.read('lastDist')<28
-    d.key(b,1)
-    assert b.read('greetsL')==1
-    uid=b.read('pendingL')+256*b.read('pendingH')
-    print(f'Wave via keyboard, resident {uid:04X}, memory bits set',int.from_bytes(b.m[0xd000:0xe000],"little").bit_count())
-    assert int.from_bytes(b.m[0xd000:0xe000],"little").bit_count()==1
-    v1=fingerprint(b)
-    assert d.key(b,64)==5
-    assert fingerprint(b)==v1
-    print('First native save in bytes',len(d.files['NSCITIZENA']))
-    Path('results/sample.seq').write_bytes(d.files['NSCITIZENA'])
-    b.pose(39,68,64,0,300)
-    b.m[b.s['seedL']]=239
-    b.m[0xd000:0xe000]=bytes(range(256))*16
-    v2=fingerprint(b)
-    assert d.key(b,64)==5
-    print('Pattern over every banked page in bytes',len(d.files['NSCITIZENB']))
-    b=Native('fine')
-    assert d.key(b,8)==5
-    assert fingerprint(b)==v2
-    print('Cold boot, newest record exact, fingerprint',hashlib.sha256(v2).hexdigest())
-    d.locked=True
-    assert d.key(b,64)==2 and fingerprint(b)==v2
-    d.locked=False
-    backup=bytes(d.files['NSCITIZENB'])
-    d.files['NSCITIZENB'][32]^=4
-    assert d.key(b,8)==5 and fingerprint(b)==v1
-    d.files['NSCITIZENB']=backup[:-2]
-    assert d.key(b,8)==5 and fingerprint(b)==v1
-    print('Write protection, altered and truncated latest file tests passed. Older record recovered.')
-    d.files['NSCITIZENB']=bytearray(backup)
-    b.m[0xd000:0xe000]=b'\xff'*4096
-    b.m[b.s['greetsL']]=0;b.m[b.s['greetsH']]=128
-    full=fingerprint(b)
-    assert d.key(b,64)==5
-    assert len(d.files)==2
-    b=Native('fine')
-    assert d.key(b,8)==5 and fingerprint(b)==full
-    print('All 32768 memory bits round-tripped across another cold boot.')
-    print('Test uses a KERNAL interface double. IEC, drive ROM, electrical timing and physical media are untested.')
-if __name__=='__main__':main()

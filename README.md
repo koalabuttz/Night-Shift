@@ -1,7 +1,7 @@
-# Night Shift · Residents 16K
+# Night Shift · Joyride
 
-**Build 13 · residents-16k**  
-Trade population size for space in the playable city.
+**Build 14 · joyride**  
+Add drivable traffic, on-foot exploration and police pursuit.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).
@@ -20,6 +20,8 @@ make check
 This builds `dist/night-shift.d64` and `dist/night-shift.prg` and compares their
 SHA-256 hashes with [release.json](release.json). Use `make` for local changes.
 On a C64, mount the disk in drive 8 and enter `LOAD"*",8,1` followed by `RUN`.
+
+Run `make web` to build and verify the offline player in `dist/night-shift.html`.
 
 ## Experiments
 
