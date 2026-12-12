@@ -29,8 +29,8 @@ def population(space,coerce,seeds,seed,epoch,size,seen,ban):
     ok=sorted((r for r in seen if r['status']=='pass'),key=lambda r:(rank(r),r['id']))
     parents=ok[:max(3,size//3)]+frontier(ok)
     # Separate niches keep alternate mechanisms alive beyond the first round.
-    for family in space['backend']:
-        rep=next((r for r in ok if r['plan']['backend']==family),None)
+    for family in space['beam']:
+        rep=next((r for r in ok if r['plan']['beam']==family),None)
         if rep:parents.append(rep)
     bad=[r for r in seen if r.get('reason') in ('placement','packed','ram','code','loader')]
     def any_plan():
@@ -43,9 +43,8 @@ def population(space,coerce,seeds,seed,epoch,size,seen,ban):
         elif bad and rng.random()<.14:
             a=rng.choice(bad);lineage=[a['id']]
             p=a['plan'].copy()
-            p['budget']=rng.choice([x for x in space['budget'] if x<p['budget']] or space['budget'][:1])
-            p['run']=rng.choice(space['run'][:3])
-            if p['backend']=='ids':p['backend']=rng.choice(['thread','loop'])
+            key=rng.choice(['base','beam','vertical','cache'])
+            p[key]='retire' if key=='cache' else 'legacy'
             how='repair'
         elif parents and rng.random()<.78:
             a,b=rng.choices(parents,k=2)
@@ -64,7 +63,7 @@ def population(space,coerce,seeds,seed,epoch,size,seen,ban):
             p=any_plan()
         p=coerce(p.copy())
         uid=identifier(p)
-        if uid in used or p['backend'] in ban:continue
+        if uid in used or p['beam'] in ban:continue
         result.append(dict(id=uid,epoch=epoch,plan=p,origin=how,parents=lineage))
         used.add(uid)
         if len(result)==size:return result

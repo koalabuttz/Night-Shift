@@ -1,44 +1,40 @@
-"""Publish a completely offline readout of the first experiment."""
-from brief import read
-from collections import Counter
-from forge.evolve import rank
-from run_search import weave
+"""Single-file lab instrument. Read the actual table bus addresses at 6510 load instructions."""
 from pathlib import Path
-import json,base64,csv,io
-from PIL import Image
+from forge.oracle import host,raw
+from forge.evolve import rank
+from brief import read
+import json,base64,csv
 
-def one(path):return json.loads(Path(path).read_text())
-def holds(name):
-    with Path('proof/'+name+'holdout.csv').open() as fp:
-        return [[int(r[k]) for k in ('glide','candidate','glideRoad','candidateRoad','camX','camY','bearing')] for r in csv.DictReader(fp)]
-def art(name):
-    if name=='drive':
-        with Image.open('Night-Shift-Forge.gif') as frames:
-            frames.seek(min(frames.n_frames-1,82))
-            buf=io.BytesIO()
-            frames.convert('RGB').resize((320,200),Image.Resampling.NEAREST).save(buf,'PNG')
-            content=buf.getvalue()
-    else:content=Path('proof/'+name+'.png').read_bytes()
-    return 'data:image/png;base64,'+base64.b64encode(content).decode('ascii')
+def binary(tree):
+    prg,sy=raw(tree)
+    needed='mainloop releasef1 exitf1 keylast geometry roadpaint actors column fresh_ray camx camy angle city openindex walkray facetX0 facetY0 facetX1 facetY1 solid side wallgap ax ay stepx stepy windowcolumn depth mat rayoff px py cyaw yaw driving ride ticks clockH speed validscene fastpass wallbay'.split()
+    return dict(prg=base64.b64encode(prg).decode(),s={k:sy[k] for k in needed if k in sy})
 
-def compile_data():
-    base,meta,summary,rows=read(Path('runs/first'))
-    def trim(r):
-        return {k:v for k,v in r.items() if k not in ('times','binary')}
-    good=sorted((r for r in rows if r['status']=='pass'),key=lambda r:(rank(r),r['id']))
-    bad=Counter(r['reason'] for r in rows if r['status']!='pass')
+def build():
+    js=host().split('const crypto=')[0]
+    js=js.replace('function load(S,program){','function load(S,program,watch){')
+    js=js.replace('switch(m[pc++])',"""if(watch) {
+        const i=m[S.column]
+        if(pc===S.fresh_ray)watch[i]={steps:[],from:i}
+        if(pc===S.facetX0||pc===S.facetY0||pc===S.facetX1||pc===S.facetY1){
+           const index=(pc===S.facetX0||pc===S.facetY0)?x:y
+           const addr=m[pc+1]+256*m[pc+2]+index
+           const v=m[addr]
+           watch[i].steps.push({addr,src:index,v,bank:pc===S.facetX0||pc===S.facetY0?0:1,axis:pc===S.facetX0||pc===S.facetX1?"X":"Y",cell:v>=128?m[S.solid+v-128]:null})
+        }
+        if(pc===S.windowcolumn){
+           if(!watch[i])watch[i]={...watch[i-1]}
+           for(const k of ['side','wallgap','ax','ay','stepx','stepy','depth','mat','wallbay'])watch[i][k]=m[S[k]]
+        }
+      }
+      switch(m[pc++])""")
+    b,m,summary,rows=read(Path('runs/facet'))
+    good=sorted([r for r in rows if r['status']=='pass'],key=lambda r:(rank(r),r['id']))
     assert good[0]['id']==summary['winner']
-    lean=one('runs/lean/summary.json')['winner']
-    report=one('proof/skyline.json')
-    dispatch=[]
-    for a,b in zip(one('proof/programs.json'),one('proof/lean/programs.json'),strict=True):
-        assert a['cell']==b['cell'] and a['heading']==b['heading'] and a['original']==len(b['ids'])
-        def bits(q):return format(sum(1<<k for k in q['ids']),'x')
-        dispatch.append([a['program'],a['required'],bits(b),bits(a)])
-    assert len(dispatch)==2000
-    data=dict(base=trim(base),rounds=summary['rounds'],count=len(rows),good=list(map(trim,good)),bad=bad,front=summary['frontier'],lean=lean,
-              fastHold=holds(''),leanHold=holds('lean/'),dispatch=dispatch,sky=[report['chosen'],report['validation'][1]],
-              art={n:art(n) for n in ('drive','original','study','south-original','south-study')})
-    return json.dumps(data,separators=(',',':')).replace('<',r'\u003c')
-if __name__=='__main__':
-    Path('Night-Shift-Forge-Explorer.html').write_text(Path('explorer.html.in').read_text().replace('@DATA@',compile_data()))
+    obs=dict(lean=binary('play'),facet=binary('joy'),base=b['mean'],front=summary['frontier'],
+             good=[{k:v for k,v in r.items() if k not in ('times','binary')} for r in good],
+             regions=list(csv.DictReader(Path('proof/columns.csv').open())))
+    data=json.dumps(obs,separators=(',',':')).replace('<',r'\u003c')
+    html=Path('explorer.html.in').read_text().replace('@DATA@',data).replace('@CPUHOST@',js)
+    Path('Night-Shift-Facet-Explorer.html').write_text(html)
+if __name__=='__main__':build()

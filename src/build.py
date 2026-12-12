@@ -125,13 +125,17 @@ src=coast.apply(src,T,D,pointers)
 import glide
 src=glide.apply(src,T,D,pointers)
 
+import facet
+streets=json.loads((ROOT/'selected.json').read_text())
 def link(proposal=None,output=None):
     return assemble_game(T.copy(),D.copy(),pointers.copy(),src,proposal,output)
 
 def assemble_game(T,D,pointers,src,proposal,output):
     stats={}
+    src,_=weave.lower(src,T,D,pointers,world,streets)
     if proposal is not None:
-        src,stats=weave.lower(src,T,D,pointers,world,proposal)
+        src=facet.apply(src,T,D,pointers,proposal)
+
     _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
     code_end=trial['mainend']
     print('Simulation end',hex(trial['driveend']))
@@ -148,7 +152,8 @@ def assemble_game(T,D,pointers,src,proposal,output):
     # a page costs an extra cycle. Leave each alignment gap available to
     # smaller assets instead of giving it up permanently.
     def alignment(k):
-        if k in ('pageDispatch','rotprod','wallcache','city','absXX','absYY','gainclass','panecolors',
+        if k=='gapmul' and proposal and proposal['beam']!='legacy' and proposal['phase']=='quadrant':return 256
+        if k in ('graphX','graphY','pageDispatch','rotprod','wallcache','city','absXX','absYY','gainclass','panecolors',
                  'pow2','groundrise','joints','basis','minscale','mix','stripeimage'):
             return 256
         if k in ('panos','fisheye','ypix','loggap','xlimit') or k.startswith('skycolor'):
@@ -186,7 +191,7 @@ def assemble_game(T,D,pointers,src,proposal,output):
     mem,sy,end=assemble(src,T,D)
     sweep.validate(sy,T)
     coast.validate(sy,T,mem)
-    glide.validate(sy,mem)
+    if 'glidehit' in sy:glide.validate(sy,mem)
     print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
     layout = {
         'code': {'address': 0x1000, 'bytes': code_end-0x1000},
@@ -215,5 +220,5 @@ def assemble_game(T,D,pointers,src,proposal,output):
     return prg,sy,layout,stats
 
 if __name__=='__main__':
-    plan=ROOT/'selected.json'
+    plan=ROOT/'facet.json'
     link(json.loads(plan.read_text()) if plan.is_file() else None,ROOT)

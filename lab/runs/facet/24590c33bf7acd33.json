@@ -1,0 +1,21 @@
+{
+  "detail": "facadebank",
+  "epoch": 4,
+  "id": "24590c33bf7acd33",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "base": "direct",
+    "beam": "fused",
+    "cache": "keep",
+    "lens": "legacy",
+    "normal": "legacy",
+    "pane": "legacy",
+    "phase": "quadrant",
+    "ramp": "table",
+    "slice": "legacy",
+    "vertical": "packed"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

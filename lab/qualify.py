@@ -7,14 +7,14 @@ from run_search import flush
 
 def score(path):
     with path.open() as f:rows=list(csv.DictReader(f))
-    a,b=([int(r[k]) for r in rows] for k in ('glide','candidate'))
+    a,b=([int(r[k]) for r in rows] for k in ('lean','candidate'))
     return dict(count=len(rows),wins=sum(x>y for x,y in zip(a,b)),
                 mean_saved=round(mean(a)-mean(b),4),worst_saved=max(a)-max(b),
                 largest_loss=max(0,max(y-x for x,y in zip(a,b))))
 
 def gate(path):
-    results={tag:score(path/(tag+'.csv')) for tag in ('train','holdout')}
-    if (results['train']['count'],results['holdout']['count'])!=(48,96):
+    results={tag:score(path/(tag+'.csv')) for tag in ('train','holdout','quay')}
+    if (results['train']['count'],results['holdout']['count'],results['quay']['count'])!=(48,128,96):
         raise ValueError('incomplete routes')
     reasons=[]
     for tag,r in results.items():

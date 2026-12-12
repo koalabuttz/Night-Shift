@@ -7,25 +7,27 @@ from statistics import mean
 ROOT=Path(__file__).resolve().parent
 os.chdir(ROOT)
 sys.path.insert(0,str(ROOT/'joy/block'))
-import weave
+import weave,facet
 from forge import evolve
 from forge.oracle import Oracle,raw
 from forge.routes import routes
 
 def normalize(p):
-    weave.check(p)
-    if p['scope']=='exact':p.update(budget=160,peak=0,penalty=0)
-    if p['backend']!='thread':p['run']=12
+    facet.check(p)
+    if p['beam']=='legacy':p.update(phase='per-ray')
     return p
 
 def initial(user):
-    base=[{},dict(backend='mask',scope='exact',project='call'),dict(backend='ids',scope='exact'),
-          dict(scope='exact'),dict(scope='exact',backend='loop',packing='page',project='axial'),
-          dict(scope='subset',budget=208,run=18,project='call'),dict(scope='legal',budget=224,run=16),
-          dict(scope='subset',budget=192,run=16,penalty=6),dict(scope='legal',budget=176,run=16,peak=8),
-          dict(scope='legal',budget=192,run=18,peak=0,packing='page'),dict(backend='loop',budget=208),
-          dict(backend='mask',budget=192,packing='page',order='size')]
-    return [('proposal',weave.check(x)) for x in user]+[('seed',{**weave.DEFAULT,**x}) for x in base]
+    # Controls and one-factor probes before recombination. Include both
+    # graph specialization policies and the unmodified Glide cache.
+    original=facet.ORIGINAL
+    base=[original]
+    for k,v in facet.SPACE.items():
+        if k!='phase':base += [{**original,k:t} for t in v[1:]]
+    for b in ('graph','fused'):
+        for mode in ('keep','retire'):
+            base.append({**original,'beam':b,'cache':mode,'phase':'quadrant'})
+    return [('proposal',facet.check(x)) for x in user]+[('seed',x) for x in base]
 
 def init_build():
     global build
@@ -43,8 +45,8 @@ def compile_one(plan):
         return dict(status='reject',reason=e.args[0],detail=e.args[1]),None,None
 
 def describe(times,baseline):
-    full,road,calls=zip(*times)
-    return dict(mean=round(mean(full),3),road=round(mean(road),3),calls=round(mean(calls),3),
+    full,road,geo=zip(*times)
+    return dict(mean=round(mean(full),3),road=round(mean(road),3),geometry=round(mean(geo),3),
                 p95=sorted(full)[math.ceil(.95*len(full))-1],worst=max(full),
                 regret=max(t-a[0] for t,a in zip(full,baseline)),
                 wins=sum(t<a[0] for t,a in zip(full,baseline)))
@@ -55,7 +57,7 @@ def flush(path,obj):
     p.replace(path)
 
 def signature():
-    paths=[Path('run_search.py'),Path('cpu.py'),Path('core.js'),Path('preview.py'),
+    paths=[Path('run_search.py'),Path('joy/block/selected.json'),Path('cpu.py'),Path('core.js'),Path('preview.py'),
            *Path('forge').glob('*.py'),*Path('forge').glob('*.js'),
            *Path('joy/block').glob('*.py'),*Path('joy/block').glob('*.asm'),
            Path('play/block/.build/extracted.prg'),Path('play/block/.build/symbols.json')]
@@ -79,7 +81,7 @@ def execute(args):
     else:flush(manifest,meta)
     init_build()
     baseline,base_prg,_=compile_one(None)
-    assert base_prg==raw('play')[0],'Reference must reproduce the exact Glide PRG'
+    assert base_prg==raw('play')[0],'Reference must reproduce the exact Forge Lean PRG'
     oldrows=[]
     ctx=mp.get_context('fork' if 'fork' in mp.get_all_start_methods() else 'spawn')
     with ctx.Pool(args.jobs,initializer=init_build) as pool:
@@ -89,7 +91,7 @@ def execute(args):
             baseline.update(describe(ref,ref))
             flush(root/'baseline.json',dict(baseline,times=ref))
             for epoch in range(args.rounds):
-                batch=evolve.population(weave.SPACE,normalize,seeds,args.seed,epoch,args.size,oldrows,args.ban)
+                batch=evolve.population(facet.SPACE,normalize,seeds,args.seed,epoch,args.size,oldrows,args.ban)
                 done={}
                 for spec in batch:
                     f=root/(spec['id']+'.json')
@@ -111,7 +113,7 @@ def execute(args):
                                 r.update(status='pass',times=observed['times'],**describe(observed['times'],ref))
                     done[r['id']]=r
                     flush(root/(r['id']+'.json'),r)
-                    print(epoch,r['id'],r['plan']['backend'],r.get('mean',r.get('reason')),flush=True)
+                    print(epoch,r['id'],r['plan']['beam'],r.get('mean',r.get('reason')),flush=True)
                 oldrows.extend(done[r['id']] for r in batch)
                 ranked=sorted((r for r in oldrows if r['status']=='pass'),key=lambda r:(evolve.rank(r),r['id']))
                 front=evolve.frontier(oldrows)
@@ -128,17 +130,17 @@ def execute(args):
 
 def cli():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--rounds',type=int,default=6)
-    p.add_argument('--size',type=int,default=18)
+    p.add_argument('--rounds',type=int,default=5)
+    p.add_argument('--size',type=int,default=24)
     p.add_argument('--jobs',type=int,default=min(4,os.cpu_count() or 1))
-    p.add_argument('--seed',type=int,default=6510)
+    p.add_argument('--seed',type=int,default=6567)
     p.add_argument('--reserve',type=int,default=128,help='minimum bytes left in the linker regions')
     p.add_argument('--packed',type=int,default=38912,help='maximum PRG bytes, never overrides the native loader ceiling')
     p.add_argument('--out',default='runs/local')
     p.add_argument('--propose',help='JSON proposal or array of proposals')
-    p.add_argument('--ban',choices=weave.SPACE['backend'],action='append',default=[])
+    p.add_argument('--ban',choices=facet.SPACE['beam'],action='append',default=[])
     args=p.parse_args()
-    if min(args.size,args.rounds,args.jobs,args.packed)<1 or args.reserve<0 or set(args.ban)==set(weave.SPACE['backend']):p.error('invalid search bounds')
+    if min(args.size,args.rounds,args.jobs,args.packed)<1 or args.reserve<0 or set(args.ban)==set(facet.SPACE['beam']):p.error('invalid search bounds')
     try:execute(args)
     except weave.Reject as e:p.error(str(e))
 if __name__=='__main__':cli()

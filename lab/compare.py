@@ -37,6 +37,6 @@ def trial(sets):
         old,new,hit=[mean(k[i] for k in stats) for i in (-3,-2,-1)]
         print(kind,len(stats),round(old),round(new),'reduction',round((1-new/old)*100,2),'%',round(hit*len(stats)),'reused',flush=True)
     with open('proof/comparison.csv','w') as f:
-        w=csv.writer(f);w.writerow('sample index x y heading driving tick glide forge reused'.split());w.writerows(rows)
+        w=csv.writer(f);w.writerow('sample index x y heading driving tick lean facet reused'.split());w.writerows(rows)
 if __name__=='__main__':
     trial([('views',poses()),('parked',[(97,34,0,1,j*3) for j in range(75)]),('walkers',[(90,43,0,0,j*2) for j in range(75)])])

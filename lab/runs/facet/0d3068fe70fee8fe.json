@@ -1,0 +1,21 @@
+{
+  "detail": "shadejump",
+  "epoch": 1,
+  "id": "0d3068fe70fee8fe",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "base": "strip",
+    "beam": "graph",
+    "cache": "keep",
+    "lens": "clamp",
+    "normal": "inline",
+    "pane": "edge",
+    "phase": "per-ray",
+    "ramp": "table",
+    "slice": "legacy",
+    "vertical": "shift"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

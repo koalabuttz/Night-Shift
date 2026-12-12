@@ -1,4 +1,5 @@
 [
- {"backend":"thread","budget":208,"scope":"subset","run":16,"penalty":3,"peak":1,"packing":"page","project":"inline","order":"popular"},
- {"backend":"thread","budget":224,"scope":"legal","run":18,"penalty":1,"peak":3,"packing":"pair","project":"inline","order":"popular"}
+{"beam":"graph","phase":"quadrant","pane":"edge","vertical":"shift","base":"legacy","ramp":"legacy","slice":"legacy","lens":"clamp","normal":"inline","cache":"retire"},
+{"beam":"fused","phase":"quadrant","pane":"phase","vertical":"packed","base":"legacy","ramp":"table","slice":"reach","lens":"legacy","normal":"inline","cache":"retire"},
+{"beam":"legacy","phase":"per-ray","pane":"edge","vertical":"shift","base":"legacy","ramp":"legacy","slice":"reach","lens":"clamp","normal":"inline","cache":"keep"}
 ]

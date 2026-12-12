@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Night Shift / Forge · Search explorer</title>
+<title>Night Shift / Facet · Ray explorer</title>
 <style>
 :root{color-scheme:dark;--bg:#0c0c15;--panel:#151522;--line:#363548;--muted:#b5b2c9;--light:#fff6ea;--mint:#8eefce;--red:#ffa292;--gold:#ffdf89;--blue:#a5a4ff;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--light);font:16px/1.5 Arial,Helvetica,sans-serif}
@@ -14,134 +14,211 @@ img{width:100%;image-rendering:pixelated}.stats{gap:0;grid-template-columns:repe
 #dots{display:grid;grid-template-columns:repeat(26,1fr);gap:5px;margin:14px 0 21px}.bit{display:flex;align-items:center;justify-content:center;border:1px solid #333245;color:#8f8ba6;aspect-ratio:1.1;border-radius:2px;font:12px var(--mono)}.bit.old{background:#472c39;color:var(--red);border-color:#85515b;text-decoration:line-through}.bit.now{background:var(--mint);color:#122b24}.study{grid-template-columns:.88fr 1.12fr;align-items:start}.split{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:4px}.split img{display:block}.overlay{position:absolute;inset:0}.split i{position:absolute;height:100%;top:0;width:2px;background:var(--light)}figcaption{display:flex;justify-content:space-between;margin:5px 0 10px;color:var(--muted)}
 @media(max-width:850px){main{padding:0 22px 20px}.cols,.study{grid-template-columns:1fr}#hero p{font-size:16px}.stats div{padding:0 10px}.stats span{font-size:12px}#dots{grid-template-columns:repeat(13,1fr)}.bit{aspect-ratio:1.55}.plot svg text{font-size:15px}}
 @media(max-width:630px){main{padding:0 16px 14px}header,footer{font-size:10px;gap:6px}header strong{font-size:13px}#hero{grid-template-columns:1fr;gap:18px}#hero img{aspect-ratio:2}section,#hero{padding:25px 0}.stats{grid-template-columns:1fr 1fr;gap:16px 0}.stats div:nth-child(odd){border:0;padding:0}.stats div:nth-child(even){padding-right:0}.stats strong{font-size:25px}button,select{font-size:11px;padding:8px}.box{padding:14px}.key{font-size:11px;gap:6px 11px}.plot svg text{font-size:19px}.totals{grid-template-columns:1fr;gap:9px}.totals div{display:flex;align-items:center;gap:8px;justify-content:space-between}.totals strong{font-size:17px}.num{font-size:12px}.pair{gap:10px}.bit{font-size:10px;aspect-ratio:.93}#dots{gap:3px}.study{gap:17px}.cols{gap:16px}h1{font-size:53px}}
-</style>
+#head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px;padding:24px 0 21px}
+#head h1{font-size:clamp(44px,5.3vw,66px);margin:6px 0 0}#head p{max-width:56ch}
+.panes{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}
+.panes>div{min-width:0}
+canvas{width:100%;display:block;touch-action:pan-y}
+#street,#map{image-rendering:pixelated;background:#080911;border-radius:6px;outline:1px solid var(--line)}
+#overlay{position:relative;cursor:crosshair}
+#cursor{position:absolute;width:2.5%;background:#8eefce21;top:0;bottom:0;box-shadow:inset 0 0 0 1.4px #8eefce;pointer-events:none}
+#meter{margin-top:7px;image-rendering:pixelated}
+#lab{padding-top:18px}#places{gap:6px}#places button{font-size:12px;padding:8px 12px;letter-spacing:0}
+#readouts{display:flex;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin-top:12px;background:var(--panel);flex-wrap:wrap;gap:12px}
+#readouts b{display:block;font:600 19px/1.5 var(--mono)}
+#tracebytes{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0 12px;min-height:38px}
+#tracebytes button{font-size:13px;background:#243830;border-color:#375346;color:var(--mint);padding:6px 10px;min-height:34px}
+#tracebytes button.solid{background:#3a2430;border-color:#603945;color:var(--red)}
+#tracebytes button[aria-pressed=true]{border-color:var(--light);box-shadow:0 0 0 1px var(--light)}
+#address{font:14px/1.65 var(--mono);min-height:46px;color:var(--light)}
+#zoom{display:grid;grid-template-columns:.9fr 1.1fr;gap:24px;margin-top:17px}
+#zoom .box{padding:19px}
+#code{white-space:pre-wrap;font:14px/1.6 var(--mono);background:#0a0b13;display:block;color:var(--mint);padding:12px 16px;border-radius:5px}
+#placement{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:24px}
+#plot{margin-top:20px}
+.cost{margin-bottom:16px}.cost div{display:flex;justify-content:space-between;gap:8px;font:13px var(--mono);margin-bottom:7px}
+.cost i{height:7px;display:block;background:var(--blue);margin-top:4px}
+.cost i:last-child{background:var(--mint)}
+.panes .key{margin:10px 0}.pair{margin-top:7px;gap:18px}
+#column,#heading{height:25px}
+@media(max-width:760px){#head{padding:18px 0;gap:11px}#head p{font-size:15px}.panes,#zoom,#placement{grid-template-columns:1fr;gap:14px}.panes>div:nth-child(2){display:grid;grid-template-columns:minmax(121px,1fr) 1fr;gap:8px 12px}.panes>div:nth-child(2) figcaption{grid-column:1/-1;margin:0}.panes .key{margin:7px 0}.pair{gap:12px}#readouts{flex-direction:column;justify-content:space-evenly;padding:9px 13px;gap:3px;margin-top:0}#readouts b{font-size:15px}#readouts .num{font-size:11px}#places button{padding:7px 9px;font-size:11px;flex:auto}#zoom{margin-top:24px}#placement .cost div{font-size:11px}#zoom .box{padding:14px}#address{font-size:13px}#meter{height:10px}#zoom h3{font-size:20px}}
+</style></head>
 <main>
-<header><strong>WYŁOM <b> / </b> Night Shift</strong><span>C64 &nbsp;·&nbsp; 6510 &nbsp;·&nbsp; RUN 001</span></header>
-<section id="hero"><div><div class="tag">Offline compiler lab</div><h1>Forge<em>.</em></h1>
-<p>Can the city tell the C64 which road markings to draw? We compiled the same streets into different programs, then timed each one against Glide.</p></div>
-<img id="drive" alt="A frame from the Night Shift driving demo"></section>
-<section class="stats"><div><strong>108</strong><span>designs tested</span></div><div><strong>72</strong><span>passed training</span></div><div><strong class="gain" id="gRoad"></strong><span>road cycles · quay</span></div><div><strong class="gain" id="gFull"></strong><span>full cycles · quay</span></div></section>
-<section>
-<div class="bar"><div><div class="tag">01 &nbsp;/&nbsp; Search</div><h2>Pick a compiler plan</h2></div>
-<div class="tools"><button id="fast">Fastest</button><button id="slim">Lean</button><button id="front">Frontier only</button></div></div>
-<p>Up saves more CPU time. Right leaves more RAM free. Select any dot or use the list to inspect its code choices. Scores cover 48 northern views.</p>
-<div class="cols"><div class="plot">
-<div class="key"><span class="mint"><i></i>Threaded</span><span class="gold"><i></i>Loop</span><span class="blue"><i></i>Mask</span><span>+ Glide</span></div>
-<svg id="graph" viewBox="0 0 690 351" role="img" aria-label="Cycles saved by candidate versus remaining bytes. Use the plan list to access every point."></svg>
-<p class="small" id="legend"></p>
-<p class="small checks">The linker couldn’t place 24 builds, 8 couldn’t share enough programs safely, and 4 missed the RAM minimum. All 12 raw ID lists failed placement.</p></div>
-<div class="box"><label class="tag" for="plan" id="planlabel">Plan</label><select id="plan"></select>
-<div id="selection" aria-live="polite"></div>
-<div id="read"></div><div class="bar"><button id="prev" aria-label="Previous plan">←</button><button class="primary" id="export">Export plan JSON ↓</button><button id="next" aria-label="Next plan">→</button></div></div>
-</div></section>
-<section><div class="bar"><div><div class="tag">02 &nbsp;/&nbsp; Southern quay</div><h2>What held up?</h2></div><div class="tools"><button id="vfast">Fastest</button><button id="vlean">Lean</button></div></div>
-<p id="explain"></p><div class="totals" id="perc"></div>
-<svg viewBox="0 0 960 111" id="bars" role="img" aria-label="Cycles saved per view on the quay, in route order"></svg>
-<p class="small" id="quay"></p></section>
-<section><div class="tag">03 &nbsp;/&nbsp; Inside the fastest build</div><h2>Read the street program</h2>
-<p>Each square is a road marking. Move the camera controls to see which IDs the 6510 visits. A sequence like 49, 51, 53, 55 costs one two-byte instruction in the compiler’s stream. The C64 still projects and clips those markings.</p>
-<div class="pair"><div><label for="cell">Cell <b id="cl"></b></label><input type="range" min="0" max="124" value="76" id="cell"></div><div><label for="dir">Heading <b id="hd"></b></label><input type="range" min="0" max="15" value="15" id="dir"></div></div>
-<div id="dots" aria-hidden="true"></div><div class="bar"><div class="key"><span class="mint"><i></i>Visited</span><span class="salmon"><i></i>Removed</span><span>Unused</span></div><div id="counts" class="num" aria-live="polite"></div></div>
+<header><strong>WYŁOM <b>/</b> NIGHT SHIFT</strong><span>C64 &nbsp;·&nbsp; GEOMETRY LAB &nbsp; 02</span></header>
+<div id="head"><div><div class="tag">Live ray explorer</div><h1>Facet<em>.</em></h1></div>
+<p>Pick a slice of the street to follow its path through the city. Both game programs run in your browser. The map shows the cells the CPU visited to find the wall behind that slice.</p></div>
+<div id="places" class="tools"></div>
+<section id="lab">
+<div class="panes"><div>
+<figcaption><span id="label">North Quay</span><span id="match" class="mint"></span></figcaption>
+<div id="overlay"><canvas id="street" width="320" height="200" aria-label="Game view. Tap a column or use the slider below."></canvas><div id="cursor"></div></div>
+<canvas id="meter" width="400" height="7" aria-hidden="true"></canvas>
+<div class="key"><span class="gold"><i></i>Graph walk</span><span class="mint"><i></i>Shared ray</span><span class="blue"><i></i>Known face</span></div>
+<div class="pair"><div><label for="column">Column <b class="mint" id="idx"></b></label><input type="range" min="0" max="39" value="19" id="column"></div><div><label for="heading">Rotate <b id="h"></b></label><input type="range" min="0" max="63" value="0" id="heading"></div></div>
+</div><div>
+<figcaption><span>City graph</span><span class="salmon">■ Wall</span></figcaption>
+<canvas id="map" width="448" height="448" aria-label="Top-down map of 125 open cells. The camera is white and the hit cell is pink."></canvas>
+<div id="readouts"><div class="num">Lean cycles<b id="before"></b></div><div class="num">Facet cycles<b id="after" class="mint"></b></div><div class="num">Saved<b id="gain"></b></div></div>
+</div></div>
+<div id="zoom">
+<div><div class="tag">Inside the 6510</div><h3>One byte, two answers</h3>
+<p class="small">There are 125 open cells. A number from 0 to 124 names the next one. A byte with its high bit set identifies a wall. Loading that byte also sets the CPU’s negative flag, so the next instruction can branch on a hit.</p>
+<div style="height:12px"></div><code id="code">LDY graphX,X<br>BMI wall</code></div>
+<div class="box"><div class="bar"><label class="tag" id="how"></label><span class="num" id="steps"></span></div>
+<div id="tracebytes"></div><div id="address" aria-live="polite"></div>
+<p class="small" id="note"></p></div></div>
 </section>
-<section class="study"><div><div class="tag salmon">04 &nbsp;/&nbsp; Rejected study</div><h2>A skyline that failed</h2>
-<p>Changing five building heights saved 322 cycles per training frame. On the quay it cost 83 extra cycles and broke both limits for changed pixels. The original skyline stays in both builds.</p>
-<div class="tools" style="margin:18px 0"><button id="north">Training</button><button id="south">Southern quay</button></div>
-<p class="num" id="limits"></p></div>
-<figure><figcaption><span>Original</span><span class="salmon">Study</span></figcaption><div class="split"><img id="study" alt="Altered skyline"><img id="orig" class="overlay" alt="Original skyline"><i id="handle"></i></div><input id="slider" aria-label="Slide to reveal original skyline" type="range" value="50" min="0" max="100"></figure></section>
-<footer>WYŁOM RESEARCH <span>CPU simulation · No VIC-II timing or hardware measurement</span></footer>
+<section><div class="tag">Matched views &nbsp;/&nbsp; 128 independent probes</div><h2>Where the cycles went</h2>
+<p>Each bar measures an average per frame. A shorter bar means more time for the rest of the game. Tap a location above for a separate, live comparison from a fresh boot.</p>
+<div id="placement"><div><div class="key"><span class="blue"><i></i>Forge Lean</span><span class="mint"><i></i>Facet</span></div><div id="plot"></div></div>
+<div><h3>What changed on the drive?</h3><p>The simulated taxi run finished 92 full draws in 12.56 seconds, up from 90. At matching positions Facet won 99 of 100 full redraws. It lost 246 cycles on one.</p>
+<h3 style="margin-top:18px">Which pictures matched?</h3><p>18,204 frame pairs matched including signs, sprites and reflections. The wall test also checked 2,023,424 rays and another 1,011,712 in reverse order. A pixel match in the viewer covers just the pose you selected.</p></div></div>
+</section>
+<section><div class="tag">Search ledger &nbsp;/&nbsp; 120 candidates</div><h2>Reproduce a plan</h2>
+<p>101 programs passed the northern training views. Thirteen others failed memory placement and six left too little free RAM. Export any passing plan to use it as a seed in Forge.</p>
+<div class="cols"><div><label for="plan" class="tag">Training rank / plan / traversal</label>
+<select id="plan"></select><div class="tools"><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button><button id="winner">Winner</button><button id="export" class="primary">Export JSON ↓</button></div>
+<p class="small checks">The fifth-round winner leaves 829 bytes free across the linker regions, 30 more than Lean. It retires the previous cross-frame wall cache. Its full program file is 141 bytes larger.</p></div>
+<div class="box"><div class="tag" id="origin"></div><div id="read"></div></div></div>
+</section>
+<footer>WYŁOM RESEARCH<span>CPU simulation · VIC-II timing and physical hardware untested</span></footer>
 </main>
 <script>
+@CPUHOST@
 const D=@DATA@
-const $=id=>document.getElementById(id),n=x=>Math.round(x).toLocaleString('en-US'),sign=x=>(x<0?'−':x>0?'+':'')+n(Math.abs(x))
-const percent=x=>(100*x).toFixed(2)+'%',press=(id,b)=>$(id).setAttribute('aria-pressed',String(b))
-const fast=D.good[0],lean=D.good.find(r=>r.id===D.lean)
-let filtered=false,items=D.good,picked=fast
-$('drive').src=D.art.drive
-const colors={thread:'#8eefce',loop:'#ffdf89',mask:'#a5a4ff'},X=x=>70+x*600/1600,Y=y=>257-y*.16
-const dot=r=>[X(r.free),Y(D.base.mean-r.mean)]
-function plot(){
- let v='<text x="68" y="18">Mean cycles saved</text>'
- for(let y=-250;y<=1250;y+=250){
-   v+='<path stroke="'+(y?'#2c2a40':'#858195')+'" d="M70 '+Y(y)+'h600"/>'
-   if(innerWidth>630||y%500===0)v+='<text text-anchor="end" x="61" y="'+(Y(y)+5)+'">'+n(y)+'</text>'
- }
- for(let x=0;x<=1600;x+=400)v+='<text text-anchor="middle" x="'+X(x)+'" y="320">'+n(x)+'</text>'
- v+='<text text-anchor="middle" x="370" y="346">Free bytes in linker regions</text>'
- v+='<path stroke="#fff6ea" stroke-width="2" d="M'+X(D.base.free)+' 248v18m-9-9h18"/>'
- for(const r of [...items].reverse()){
-   const [x,y]=dot(r)
-   v+='<circle class="pick" cx="'+x+'" cy="'+y+'" r="6.4" data-plan="'+r.id+'" fill="'+colors[r.plan.backend]+'"><title>'+r.id+' · '+r.free+' B · '+sign(D.base.mean-r.mean)+' cycles saved</title></circle>'
- }
- const [x,y]=dot(picked)
- v+='<circle cx="'+x+'" cy="'+y+'" r="11" fill="none" stroke="#fff6ea" stroke-width="2.5" pointer-events="none"/>'
- $('graph').innerHTML=v
- $('graph').querySelectorAll('.pick').forEach(e=>e.onclick=()=>select(items.find(r=>r.id===e.dataset.plan)))
+const $=s=>document.getElementById(s),num=n=>n.toLocaleString('en-US'),hex=(v,p=2)=>'$'+v.toString(16).padStart(p,'0').toUpperCase()
+const places=[['Avenue',97,34,0,1],['Skyline',31,23,16,1],['Shop glass',109,50,15,0],['Quay',53,101,16,1],['West turn',34,64,34,0],['Crossing',98,68,47,1]]
+const ink=['#151526','#343156','#4d3b69','#3f5272','#66405f','#51416d','#754467']
+const ctx=k=>$(k).getContext('2d'),s=D.facet.s
+let place=0,rays=[],b,free=[],col=19,step=-1
+for(const src of [D.lean,D.facet])src.bin=Uint8Array.from(atob(src.prg),c=>c.charCodeAt(0))
+function boot(src,pose,observe){
+ const t=load(src.s,src.bin,observe)
+ for(const [k,v] of Object.entries(pose))t.m[src.s[k]]=v
+ t.frame()
+ return t
 }
-function select(r){
- picked=r
- items=filtered?D.good.filter(u=>D.front.includes(u.id)):D.good
- if(!items.includes(picked))picked=items[0]
- r=picked
- const p=r.plan,saving=D.base.mean-r.mean,id=items.indexOf(r)
- $('plan').replaceChildren(...items.map(c=>new Option(String(D.good.indexOf(c)+1).padStart(2,'0')+' / '+c.id+' · '+c.plan.backend,c.id)))
- $('plan').value=r.id
- $('planlabel').textContent='Training rank  '+(D.good.indexOf(r)+1)+' / '+D.good.length
- press('fast',r===fast);press('slim',r===lean);press('front',filtered)
- $('selection').innerHTML='<div class="badge">'+r.origin.toUpperCase()+' &nbsp; / &nbsp; ROUND '+(r.epoch+1)+(D.front.includes(r.id)?' &nbsp; / &nbsp; FRONTIER':'')+'</div><h3 class="'+(saving<0?'salmon':'mint')+'">'+n(Math.abs(saving))+' cycles '+(saving<0?'added':'saved')+'</h3>'
- let info=[['Free RAM',n(r.free)+' B'],['PRG size',n(r.packed)+' B'],['Mean / worst',n(r.mean)+' / '+n(r.worst)],['Programs',r.programs+' · '+p.scope],['Decoder',p.backend+(p.backend==='thread'?' × '+p.run:'')],['Layout',p.packing+' · '+p.order],['Projection',p.project],['Penalty / peak',p.penalty+' / '+p.peak]]
- $('read').innerHTML=info.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')
- $('legend').textContent=items.length+' plans shown. The '+D.front.length+' frontier plans trade off average cycles, worst cycles and free bytes. '+(r===fast?'The winning plan came from the initial proposals.':r===lean?'This mutation wins under Glide’s original memory limits.':'Use the arrows to inspect plans with overlapping points.')
- plot()
+function view(){
+ const [name,px,py,def,driving]=places[place],h=+$('heading').value
+ $('h').textContent=h*5.625+'°'
+ $('label').textContent=name+' / '+(driving?'Car':'On foot')
+ const pose={px,py,cyaw:h*4,yaw:h*4,ride:driving?0:255,driving,speed:4,ticks:25,clockH:1,validscene:0}
+ const a=boot(D.lean,pose,null)
+ rays=[]
+ b=boot(D.facet,pose,rays)
+ const old=a.pixels(),pic=b.pixels()
+ const match=old.every((v,k)=>pic[k]===v)
+ $('match').textContent=match?'Pixels match':'Mismatch'
+ $('match').className=match?'mint':'salmon'
+ if(!match)console.warn('Pixel difference',place,h)
+ ctx('street').putImageData(new ImageData(pic,320,200),0,0)
+ const oldC=a.time()[0],newC=b.time()[0]
+ $('before').textContent=num(oldC);$('after').textContent=num(newC);$('gain').textContent=num(oldC-newC)
+ $('gain').className=oldC>=newC?'mint':'salmon'
+ free=[]
+ for(let i=0;i<256;i++)if(b.m[s.city+i]===0)free[b.m[s.openindex+i]]=i
+ rays.forEach((r,i)=>{
+    ctx('meter').fillStyle=i!==r.from?'#8eefce':r.steps.length?'#ffdf89':'#a5a4ff'
+    ctx('meter').fillRect(i*10,0,9,7)
+ })
+ select()
 }
-$('front').onclick=()=>{filtered=!filtered;select(picked)}
-$('fast').onclick=()=>select(fast);$('slim').onclick=()=>select(lean)
-$('plan').onchange=e=>select(items.find(r=>r.id===e.target.value))
-function move(d){select(items[(items.indexOf(picked)+items.length+d)%items.length])}
-$('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
+function tile(k){return [k%16*28,(15-(k>>4))*28]}
+function map(r){
+ const g=ctx('map')
+ g.fillStyle='#090915';g.fillRect(0,0,448,448)
+ for(let i=0;i<256;i++){
+   const [x,y]=tile(i),id=b.m[s.city+i]
+   g.fillStyle=ink[id]||'#464477';g.fillRect(x+1,y+1,26,26)
+   if(id){g.fillStyle='#ffffff23';g.fillRect(x+1,y+1,26,3)}
+ }
+ const a=b.r('camx')*3.5,bb=448-b.r('camy')*3.5
+ function hit(t){
+   const dx=t.ax*(t.stepx>=128?-1:1),dy=t.ay*(t.stepy>=128?-1:1)
+   const ratio=3.5*t.wallgap/(Math.abs(t.side?dy:dx)||1)
+   return [a+dx*ratio,bb-dy*ratio]
+ }
+ for(const t of rays){
+    const [u,v]=hit(t)
+    g.strokeStyle='#b1a5ff44';g.lineWidth=1.4;g.beginPath();g.moveTo(a,bb);g.lineTo(u,v);g.stroke()
+ }
+ r.steps.forEach((t,k)=>{
+   const [x,y]=tile(t.cell??free[t.v])
+   g.fillStyle=t.cell!==null?'#ff9997aa':'#8eefce66';g.fillRect(x+1,y+1,26,26)
+   if(k===step){g.lineWidth=3;g.strokeStyle='#fff6ea';g.strokeRect(x+2,y+2,24,24)}
+ })
+ const [u,v]=hit(r)
+ g.beginPath();g.moveTo(a,bb);g.lineTo(u,v);g.strokeStyle='#ffdf89';g.lineWidth=3;g.stroke()
+ for(const [x,y,fill] of [[u,v,'#ff9997'],[a,bb,'#fff6ea']]){
+    g.fillStyle=fill;g.beginPath();g.arc(x,y,6,0,7);g.fill();g.strokeStyle='#0d0c1a';g.lineWidth=2;g.stroke()
+ }
+}
+function detail(k){
+ step=k
+ const r=rays[col],item=r.steps[k]
+ map(r)
+ document.querySelectorAll('#tracebytes button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
+ if(!item){
+   $('address').textContent='The map resolves this direction at the camera cell. It can skip the walk.'
+   $('note').textContent='Pick a gold column to see individual memory reads.'
+   $('code').textContent='LDA vis,X\nBEQ walkray'
+   return
+ }
+ const reg=item.bank?'Y':'X',dst=item.bank?'X':'Y'
+ $('code').textContent='LD'+dst+' graph'+item.axis+','+reg+'\nBMI wall  '+(item.v>=128?'   ← taken':'   · continue')
+ const end=item.v>=128
+ $('address').textContent='Cell '+item.src+' reads '+hex(item.v)+' at '+hex(item.addr,4)+'. '+(end?'Bit 7 is set. The ray stops.':'Bit 7 is clear. Move to cell '+item.v+'.')
+ $('note').textContent='Tap a byte to locate its destination on the map. The final pink square marks the wall cell. Glass can sit in front of it.'
+}
+function select(){
+ col=+$('column').value
+ const r=rays[col]
+ $('idx').textContent=col+' / 39'
+ $('cursor').style.left=(col*2.5)+'%'
+ $('how').textContent=col!==r.from?'Shared with column '+r.from:r.steps.length?'Graph walk':'Known face'
+ $('steps').textContent=r.steps.length+' reads'+(r.from!==col?' on source':'')
+ $('tracebytes').replaceChildren(...r.steps.map((t,i)=>{
+   const el=document.createElement('button');el.textContent=hex(t.v)
+   el.className=t.v>=128?'solid':''
+   el.onclick=()=>detail(i);return el
+ }))
+ detail(r.steps.length-1)
+}
+function choose(k){
+ place=k;$('heading').value=places[k][3]
+ document.querySelectorAll('#places button').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===k)))
+ view()
+}
+places.forEach((p,k)=>{
+ const el=document.createElement('button');el.textContent=p[0];el.onclick=()=>choose(k);$('places').appendChild(el)
+})
+$('overlay').onpointerdown=$('overlay').onpointermove=e=>{
+ if(!e.buttons&&e.type==='pointermove')return
+ const box=$('overlay').getBoundingClientRect()
+ $('column').value=Math.floor(40*(e.clientX-box.left)/box.width)
+ select()
+}
+$('heading').oninput=view;$('column').oninput=select
+choose(0)
+const series=[['visibility and DDA','Ray traversal'],['projection and slopes','Projection & slopes'],['windows','Windows'],['wall rows','Wall rows'],['camera setup','View setup']]
+$('plot').innerHTML=series.map(([field,title])=>{
+ const v=D.regions.find(t=>t.region===field),a=+v.lean,f=+v.facet
+ return '<div class="cost"><div>'+title+'<span>'+num(Math.round(a))+' → '+num(Math.round(f))+'</span></div><i style="width:'+a/105+'%"></i><i style="width:'+f/105+'%"></i></div>'
+}).join('')
+const choices=D.good
+$('plan').replaceChildren(...choices.map((v,i)=>new Option(String(i+1).padStart(3,'0')+' / '+v.id+' · '+v.plan.beam,i)))
+function plan(i){
+ const p=choices[(i+choices.length)%choices.length]
+ $('plan').value=choices.indexOf(p)
+ $('origin').textContent='Round '+(p.epoch+1)+' / '+p.origin+(D.front.includes(p.id)?' / Frontier':'')
+ $('read').innerHTML=[['Mean cycles',num(Math.round(p.mean))],['Free bytes',p.free],...Object.entries(p.plan)].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')
+}
+$('plan').onchange=()=>plan(+$('plan').value)
+$('next').onclick=()=>plan(+$('plan').value+1);$('prev').onclick=()=>plan(+$('plan').value-1)
+$('winner').onclick=()=>plan(0);plan(0)
 $('export').onclick=()=>{
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify(picked.plan,null,2)+'\n'],{type:'application/json'}))
- a.download='plan-'+picked.id+'.json';a.click()
- setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ const p=choices[+$('plan').value],a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(p.plan,null,2)+'\n'],{type:'application/json'}))
+ a.download='facet-'+p.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1800)
 }
-function validate(isLean){
- const t=isLean?D.leanHold:D.fastHold,avg=k=>t.reduce((a,b)=>a+b[k],0)/t.length
- const pct=(i,j)=>'−'+percent(1-avg(j)/avg(i))
- press('vfast',!isLean);press('vlean',isLean)
- if(!isLean){$('gRoad').textContent=pct(2,3);$('gFull').textContent=pct(0,1)}
- $('explain').textContent=isLean?'The lean mutation keeps Glide’s road tests and changes how the C64 runs them. It frees 109 bytes, shrinks the PRG by 114 bytes and wins on every quay view.':'The first proposal still led after six rounds. It uses 411 extra bytes of RAM and cuts redundant projections. Its ranking used only the northern views of this city.'
- const gains=t.map(r=>r[0]-r[1]),max=Math.max(...gains)
- $('perc').innerHTML=[['Mean road cycles',pct(2,3)],['Mean full cycles',pct(0,1)],['Views faster',gains.filter(g=>g>0).length+' / '+t.length]].map(([a,b])=>'<div><span class="num">'+a+'</span><strong class="mint">'+b+'</strong></div>').join('')
- $('bars').innerHTML=gains.map((g,i)=>'<rect x="'+(i*10)+'" y="'+(108-g/4200*105)+'" width="7.4" height="'+(g/4200*105)+'" fill="'+(g===max?'#ffdf89':'#8eefce')+'"><title>View '+i+' · '+n(g)+' cycles saved</title></rect>').join('')
- $('quay').textContent='One bar per view, in test order. Savings ranged from '+n(Math.min(...gains))+' to '+n(max)+' cycles. Each build separately matched Glide in 18,204 frame comparisons.'
-}
-$('vfast').onclick=()=>validate(false);$('vlean').onclick=()=>validate(true)
-function dispatch(){
- const a=+$('cell').value,b=+$('dir').value,[i,required,before,after]=D.dispatch[a*16+b]
- $('cl').textContent=a+' / 124';$('hd').textContent=b*22.5+'°'
- let count=0,old=0,markup=''
- const has=(s,k)=>(BigInt('0x'+s)&(1n<<BigInt(k)))!==0n
- for(let k=0;k<104;k++){
-   const one=has(before,k),two=has(after,k)
-   markup+='<span class="bit '+(two?'now':one?'old':'')+'">'+k+'</span>'
-   count+=two;old+=one
- }
- $('dots').innerHTML=markup
- $('counts').textContent='Program '+i+' · '+old+' → '+count+' tests · '+required+' required'
-}
-$('cell').oninput=$('dir').oninput=dispatch
-function reveal(){
- const x=$('slider').value
- $('orig').style.clipPath='inset(0 '+(100-x)+'% 0 0)';$('handle').style.left=x+'%'
-}
-function skyline(south){
- press('south',south);press('north',!south)
- const p=south?'south-':'',r=D.sky[+south]
- $('orig').src=D.art[p+'original'];$('study').src=D.art[p+'study']
- $('limits').textContent=percent(r.meanDelta)+' average (limit 1%) · '+percent(r.maxDelta)+' peak (limit 4%). Drag to compare the most changed frame, view '+r.peak+'.'
- $('slider').value=50;reveal()
-}
-$('north').onclick=()=>skyline(false);$('south').onclick=()=>skyline(true);$('slider').oninput=reveal
-select(fast);validate(false);dispatch();skyline(true)
-window.onresize=plot
 </script></html>

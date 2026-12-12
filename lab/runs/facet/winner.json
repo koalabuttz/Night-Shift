@@ -1,0 +1,12 @@
+{
+  "base": "legacy",
+  "beam": "graph",
+  "cache": "retire",
+  "lens": "clamp",
+  "normal": "inline",
+  "pane": "phase",
+  "phase": "quadrant",
+  "ramp": "table",
+  "slice": "live",
+  "vertical": "shift"
+}

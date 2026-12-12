@@ -27,10 +27,11 @@ def measure(name):
     c,m,s=b.cpu,b.m,b.s
     regions=['other helpers']*65536
     pairs=list(ranges)
-    if 'glidearm' in s:
+    if 'neonsign' in s:
         pairs[pairs.index(('base and pavement','skiprim','wrow0'))]=('base and pavement','skiprim','neonsign')
-        pairs.extend([('signs and column loop','neonsign','wrow0'),
-                      ('projection and slopes','glidearm','upperend')])
+        pairs.append(('signs and column loop','neonsign','wrow0'))
+        if 'glidearm' in s:pairs.append(('projection and slopes','glidearm','upperend'))
+        if 'setquadrant' in s:pairs.append(('visibility and DDA','setquadrant','upperend'))
     for label,start,end in pairs:
         lo,hi=s[start],s[end]
         assert hi>lo and set(regions[lo:hi])=={'other helpers'}
@@ -65,7 +66,7 @@ if __name__=='__main__':
         assert sum(row.values())==int(expected['geometry'])
     with open('proof/columns.csv','w') as f:
         w=csv.writer(f)
-        w.writerow(['region','glide','forge','cycles_saved'])
+        w.writerow(['region','lean','facet','cycles_saved'])
         for label in [t[0] for t in ranges]+['other helpers']:
             u,v=(sum(r[label] for r in rows)/len(rows) for rows in (a,b))
             w.writerow([label,round(u,2),round(v,2),round(u-v,2)])

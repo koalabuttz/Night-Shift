@@ -1,0 +1,21 @@
+{
+  "detail": "furnkind",
+  "epoch": 3,
+  "id": "af81b36ac01f0544",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "base": "strip",
+    "beam": "fused",
+    "cache": "keep",
+    "lens": "legacy",
+    "normal": "inline",
+    "pane": "edge",
+    "phase": "per-ray",
+    "ramp": "legacy",
+    "slice": "reach",
+    "vertical": "shift"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

@@ -21,12 +21,12 @@ def host():
             text=text.replace(old,'cross('+base+','+index+')')
         cases.append('case '+str(opnum)+':ticks+='+str(MPU.cycletime[opnum])+';'+text+';break;')
     src=Path('core.js').read_text().replace('@CPU@','\n'.join(cases))
-    src=src.replace(' const profiles=',""" let ticks=0,roadStart=0,road=0,calls=0
+    src=src.replace(' const profiles=',""" let ticks=0,roadStart=0,road=0,calls=0,geo=0
  function cross(base,idx){ticks+=((base&255)+idx)>>8;return (base+idx)&65535}
  const profiles=""")
-    src=src.replace('switch(m[pc++])',"""if(pc===S.roadpaint)roadStart=ticks
+    src=src.replace('switch(m[pc++])',"""if(pc===S.geometry)geo=ticks; if(pc===S.roadpaint){roadStart=ticks;calls=ticks-geo}
       if(pc===S.actors)road=ticks-roadStart
-      if(pc===S.markonce)calls++
+      
       switch(m[pc++])""")
     src=src.replace('   profiles.fill(0)','   ticks=roadStart=road=calls=0;profiles.fill(0)')
     src=src.replace('return {m,io,profiles','return {time:()=>[ticks,road,calls],m,io,profiles')
@@ -62,7 +62,10 @@ def pycheck(tree,poses,results):
         for k,v in state.items():m[s[k]]=v
         start=c.processorCycles
         c.step()
+        b.until(s['geometry'])
+        g=c.processorCycles
         b.until(s['roadpaint'])
+        assert c.processorCycles-g==results['times'][n][2]
         t=c.processorCycles
         b.until(s['actors'])
         road=c.processorCycles-t

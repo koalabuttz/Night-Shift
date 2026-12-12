@@ -1,0 +1,24 @@
+{
+  "binary": "d3c3d90d97a3ca77bca8ca4b24ba8733d1f0bffd7dd6717b0e1beda2ad343d49",
+  "detail": 106,
+  "epoch": 2,
+  "free": 106,
+  "id": "15d84c9bad624267",
+  "origin": "fresh",
+  "packed": 38558,
+  "parents": [],
+  "plan": {
+    "base": "legacy",
+    "beam": "graph",
+    "cache": "keep",
+    "lens": "clamp",
+    "normal": "legacy",
+    "pane": "legacy",
+    "phase": "quadrant",
+    "ramp": "legacy",
+    "slice": "legacy",
+    "vertical": "packed"
+  },
+  "reason": "ram",
+  "status": "reject"
+}

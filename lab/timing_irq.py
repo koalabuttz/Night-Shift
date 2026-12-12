@@ -1,5 +1,5 @@
 """Interrupt mainline code mid-instruction stream. No VIC or IEC emulation.
-Two CPU budgets per interrupt, comparing Forge and Glide."""
+Two CPU budgets per interrupt, comparing Facet and Lean."""
 from run import World
 from machine import Native
 import json,csv
@@ -22,7 +22,7 @@ def trial(arg):
  cycles=[];shots=[];irqs=[];ticks=0
  start=last=c.processorCycles
  trace=bytearray(b'.'*40)
- hit,fill=s.get('glidehit',-1),s.get('glidewrite',-1)
+ hit,fill=s.get('no_reuse',-1),s.get('walkray',-1)
  step=c.step
  while ticks<len(buttons)*2:
     if c.processorCycles>=due and not c.p&4:
@@ -34,7 +34,8 @@ def trial(arg):
         irqs.append(c.processorCycles-t)
         ticks+=1;due+=budget
         continue
-    if c.pc==hit:trace[m[s['column']]]=ord('H')
+    if c.pc==s['phaseok'] and m[s['column']]<39:trace[m[s['column']]+1]=ord('H')
+    if c.pc==hit:trace[m[s['column']]]=ord('.')
     if c.pc==fill:trace[m[s['column']]]=ord('F')
     step()
     if c.pc==s['mainloop']:
@@ -54,7 +55,7 @@ def trial(arg):
     lengths=[end-begin for begin,end in zip(times,times[1:])]+[170]
     Path('proof/'+name+'-ms.json').write_text(json.dumps(times))
     Path(name+'-frames.rgb').write_bytes(b''.join(pic.convert('RGB').resize((320,200),Image.Resampling.NEAREST).tobytes() for pic in gif))
-    if name=='joy':gif[0].save('Night-Shift-Forge.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
+    if name=='joy':gif[0].save('Night-Shift-Facet.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
  return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),full=sum(1-r['cached'] for r in shots),moving_segment=sum(31<=r['tick']<345 for r in shots),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
 if __name__=='__main__':
  with ProcessPoolExecutor(3) as pool:

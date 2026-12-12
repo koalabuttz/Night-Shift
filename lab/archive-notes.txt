@@ -1,95 +1,101 @@
-# Night Shift · Forge
+# Night Shift · Facet
 
-[Explore the experiment](Night-Shift-Forge-Explorer.html) · [Play offline](Night-Shift-Forge.html) · [Watch the simulated taxi run](Night-Shift-Forge-Compare.mp4) · [Fast disk](Night-Shift-Forge.d64) · [Lean disk](Night-Shift-Forge-Lean.d64)
+[Explore a ray](Night-Shift-Facet-Explorer.html) · [Play offline](Night-Shift-Facet.html) · [Compare the taxi run](Night-Shift-Facet-Compare.mp4) · [C64 disk](Night-Shift-Facet.d64) · [PRG](Night-Shift-Facet.prg)
 
-The C64 knows which way you’re looking. How little code does it need to decide which road stripes to draw?
+Start with **Avenue, column 19** in the explorer. The selected ray takes twelve steps. Watch the green squares on the overhead map, then tap the final pink byte. The 6510 has just loaded $D3. Its high bit is set. The next instruction branches straight to the wall handler.
 
-Open the explorer and scroll to **Read the street program**. At cell 76, heading 337.5°, Glide tries 40 markings. Forge tries 20. Several surviving IDs run along one street in steps of two. Two bytes tell the CPU where to start and how far to jump into an unrolled routine. It can follow that street without decoding a bit for every marking along the parallel road. Turn the camera one step and the program changes.
+Turn the camera or tap the street. Both programs boot from their own packed PRGs in a JavaScript CPU host. The explorer reads the actual addresses and bytes used by the new program, draws the visited cells and compares the finished images. The straight lines use the measured wall gap and quantized direction. Each square represents a map cell. On a shared column the explorer highlights the source ray. The program still applies each column’s own projection. A known face can skip the walk entirely.
 
-Forge searches for ways to turn a fixed city into native drawing routines. The compiler runs on a modern computer. The player can turn around, walk away, drive somewhere else or make the patrol give chase. Each game runs its own world, camera, lighting, projection, clipping and drawing on the 6510. There is no model, frame tape or host-side visibility service in either disk image.
+In the offline game, open **Ray monitor** below the screen. Gold means graph traversal, mint means a shared direction and lavender means the precomputed visibility shortcut resolved a wall. A stationary camera can hold the street while the actors keep moving. The viewer can run at 25 Hz on a fast host. Use the side-by-side video for the simulated CPU timeline.
 
-## What to keep
+## What changed
 
-**Use Lean as the starting point for the next experiment.** It emerged from a round-four mutation and freed memory while retaining most of the speed improvement. The fastest build is included as the performance target. It spends 520 more bytes of working memory than Lean for about 192 additional cycles saved on an average southern view.
+The street grid contains **125 traversable cells**. Give each a number below 128. Store its east and west neighbors in the two halves of a page and do the same for north and south on a second page. A neighbor can be another traversable cell or a terminal byte in the range 128–255. A terminal identifies a solid cell through a small lookup.
 
-| Southern quay, 96 forced redraws | Glide | Forge | Lean |
-| --- | ---: | ---: | ---: |
-| Mean road cycles | 18,473 | 17,116 | 17,309 |
-| Mean full cycles | 147,366 | 146,062 | 146,253 |
-| 95th percentile full cycles | 173,214 | 171,688 | 171,901 |
-| Maximum observed full cycles | 178,313 | 176,674 | 176,948 |
-| Mean total reduction | — | 0.88% | 0.75% |
-| Views faster than Glide | — | 96 | 96 |
-| Linked gaps, bytes | 690 | 279 | 799 |
-| Loaded PRG file size, bytes | 38,371 | 38,701 | 38,257 |
+In one direction the two instructions at the center of the [compiled walk](joy/block/.build/compiled.asm) are
 
-The [fast plan](runs/first/winner.json) was one of two supplied proposals. It led all six rounds. The [lean plan](runs/lean/winner.json) came from mutating that plan to keep the same road tests as Glide. Applying Glide’s original RAM and file limits to the training log left 24 eligible candidates. Lean ranked first among them. That second comparison was exploratory. The southern route was already known from the fast run. Neither ranking used southern timings.
+```asm
+facetX0: ldy graphX,x
+ bmi facetwallX0
+```
 
-RAM figures sum gaps in the linker's placement regions. The biggest single free stretch in Forge is 128 bytes. Lean has 325 bytes in its largest gap. PRG size counts the file header and loader. There are [separate](proof/holdout.csv) [measurements](proof/lean/holdout.csv) for both builds. The full cycles include all normal work from one main-loop entry to the next, with no interrupt injected during a sample.
+The first instruction moves the walk and sets the negative flag from bit 7. The second takes the wall exit if that bit is set. On the next step X and Y trade jobs. This leaves the accumulator available to track where the ray crosses the grid. The old vertical step moved that error out of the way to add or subtract 16 from a map address. The graph removes that arithmetic.
 
-The fast build saved **0.94%** over [100 comparable taxi redraws](proof/fixed-drive.txt). At 19,700 CPU cycles per simulated 50 Hz interrupt, it finished 90 street draws during 12.56 seconds, up from 89. The [cadence log](proof/cadence.txt) also covers a tighter budget. Timing is a CPU simulation. VIC-II bus contention, display timing, real SID sound and physical C64 play remain untested. The larger wall geometry stage averaged 34 cycles more in the separate [128-view test](proof/release.txt). Road work accounts for this win. The geometry bottleneck remains.
+The game chooses the positive or negative half of each page when the ray signs change. Several neighboring columns can use the same four instruction operands. Shops still have recessed glass. The terminal wall handler resolves the actual visible surface, including cases where the glass is in front of the solid cell. A separate table resolves angular sectors where the original compiler already knew the first face.
 
-## Run a first search
+The 7-bit encoding fits this particular city. A larger city would need a partition, more than one byte per state or another representation. The experiment establishes a win on this game. It makes no claim of historical novelty.
 
-Use Python 3.12 with assertions enabled and Node.js 24. The measured Python package versions are pinned. Unpack the entire folder, including the two block/.build directories. Installation may require network access. The search runs offline.
+## Measurements
+
+The reference is the byte-identical **Forge Lean** PRG in [play](play/block/.build/extracted.prg). The new source lives in joy. Both use Lean’s existing road program. All timings below are simulated CPU cycles.
+
+| Workload | Lean geometry | Facet geometry | Reduction | Lean full frame | Facet full frame | Reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 48 training views | 73,002 | 68,643 | 5.97% | 123,194 | 118,811 | 3.56% |
+| 128 fresh views | 67,671 | 64,764 | 4.30% | 110,922 | 107,992 | 2.64% |
+| 96 southern quay views | 96,055 | 93,074 | 3.10% | 146,253 | 143,268 | 2.04% |
+| 128 standard probes | 76,088 | 72,764 | 4.37% | 124,538 | 121,200 | 2.68% |
+
+The fresh views use two turns at the northern edge of the same compiled city. The [route definition](forge/routes.py) was set aside before the search. No camera tuple from that test appears in training. The [southern quay](proof/quay.csv) is a regression route from the previous experiment. The [standard probes](proof/poses.csv) are the same benchmark that put geometry at about 76,000 cycles. None of these tests measure generalization to a different map.
+
+All 128 [fresh frames](proof/holdout.csv) improved. The slowest frame fell from 144,837 to 140,268 cycles. The [taxi comparison](proof/fixed-drive.csv) used 100 matching full redraws. Facet saved 2.51% on average. One redraw at tick 252 took 246 extra cycles. At a budget of 19,700 cycles per 50 Hz interrupt, the moving leg completed 92 full redraws in 12.56 seconds, up from 90. With 17,200 cycles the count rose from 78 to 79. See the [cadence log](proof/cadence.txt). CPU timings omit VIC-II contention. Real hardware timing, disk access and joystick feel have yet to be verified.
+
+The winning program retires the previous cross-frame wall cache. Repeated directions, neighboring projection reuse and the stationary scene shortcut remain active. The file grew from 38,257 to 38,398 bytes. Free space summed over linker regions grew from 799 to 829 bytes. The largest contiguous gap fell from 325 to 155 bytes. That fragmentation matters if the next technique needs another page.
+
+## Which changes mattered?
+
+The [one-factor tests](proof/ablate.csv) use training views, preserving the other winning settings wherever they fit. Substituting the original grid walk for the graph and its quadrant handling costs about **1,591 cycles per frame**. Keeping the graph and choosing direction signs on every ray costs about 1,031. These two comparisons overlap. Reverting the vertical projection costs 987 cycles. Restoring the old wall cache alongside the complete winner fails memory placement. The table includes layout effects such as page-crossing penalties.
+
+The [instruction profile](proof/columns.csv) splits the standard probes by code address. Visibility and walking fell from 8,495 to 7,067 cycles, while projection and slope work fell from 9,831 to 8,503. View setup cost 177 extra cycles. Painting wall rows still takes about 10,156 cycles. That is a good target for a separate experiment.
+
+## Reproduce or extend the search
+
+Use Python 3.12 with assertions enabled and Node.js 24. Keep both block/.build folders when extracting the archive. Install the [measured dependencies](requirements-measured.txt) once. No API keys or model calls are needed.
 
 ```sh
 python3 -m pip install -r requirements-measured.txt
-python3 run_search.py --rounds 2 --size 8 --jobs 4 --propose proposals.json --out runs/demo
+python3 run_search.py --jobs 4 --rounds 2 --size 12 --propose proposals.json --out runs/demo
 python3 brief.py runs/demo > feedback.json
 python3 qualify.py runs/demo candidates/demo
 ```
 
-The first command installs dependencies. The search compiles real programs, measures the ones that fit and saves a ranked result in runs/demo. The third command produces a training-only brief for a person or model. The last command rebuilds the winner inside a fresh folder, checks the binary hash, runs the two CPU implementations and exercises the extended image suite. See candidates/demo/proof/decision.json for the outcome and the last stage reached. A complete pass requires lower mean cycles and no increase in the observed maximum on each route. Inspect individual regressions too. The disk will be at candidates/demo/candidate/output/game/night-shift-v5.d64. A failed trial leaves its evidence there. Existing releases stay intact.
+The last command needs an unused directory. It rebuilds the selected plan and verifies its binary hash, checks the native code and writes candidates/demo/proof/decision.json. A release requires agreement on the image and state checks, an improvement in mean frame cycles on every route and no increase in the maximum observed frame time on any route. Inspect individual regressions too. A candidate still leaves a disk in candidates/demo/candidate/output/game for diagnosis if the final timing gate fails.
 
-For a fresh reproduction of the published run, use the following commands. The last line applies tighter limits to the existing training scores and writes a new selection for qualification.
+For a fresh reproduction of the full search, run
 
 ```sh
-python3 run_search.py --seed 6510 --rounds 6 --size 18 --jobs 4 --propose proposals.json --out runs/replay
-diff -qr runs/first runs/replay
-python3 choose.py runs/replay runs/compact --reserve 690 --packed 38371
+python3 run_search.py --seed 6567 --rounds 5 --size 24 --propose proposals.json --jobs 5 --out runs/replay
+diff -qr runs/facet runs/replay
 ```
 
-- Resume with the same command after an interruption. Raising the round count extends a campaign. Each completed candidate is checkpointed by a digest of its normalized plan. Changing the source signature, input proposals, seed, population size, disabled families, memory constraints or training path requires a new campaign folder. Worker count is independent of the search order. Use a fresh directory after changing dependencies or any untracked build inputs.
-- Try a different mechanism with `--ban thread`, or specify several families with repeated `--ban`. The default RAM reserve is 128 bytes and the outer PRG cap is 38,912 bytes. The native linker and loader can reject a program earlier.
-- Use `python3 freeze.py runs/replay candidates/preview` for a build alone, then `python3 validate.py candidates/preview --out proof/preview` to inspect the CPU comparison and dispatch traces. Use new destination names. The full qualification command also includes the extended street sweep.
-- [The explorer](Night-Shift-Forge-Explorer.html) is a self-contained snapshot of the published experiment. Its JSON export gives you a plan that works directly with `--propose`. Its **Wall profiles** counterpart in the playable viewer is an earlier tool that monitors the existing wall cache. The viewer can draw at 25 Hz if the device keeps up. The comparison video shows a CPU-budgeted timeline and uses a synthesized soundtrack.
+An interrupted run can resume from the same command. Increasing rounds extends a campaign. Other search settings, code changes and new proposals belong in fresh campaign directories. The search stores each evaluated plan and its ancestry separately. Supplying `--ban legacy` excludes the original walk. The flags `--reserve` and `--packed` impose memory and PRG limits. To rerank scored plans with tighter limits, try `python3 choose.py runs/facet runs/compact --reserve 799 --packed 38257`.
 
-## Give a model a useful job
+### Proposing an idea
 
-Start with [the feedback packet](proof/feedback.json). It records the allowed choices, training frontier, examples of failure and the plans already tried. Ask for a small JSON array of new plans that test a specific hypothesis. Save the array locally and use it with `--propose` in a new run. A single object works too. The loader accepts exactly the nine typed fields in [these examples](proposals.json). It never evaluates code from a proposal. No credentials, API subscription or background model calls are needed.
+[The training packet](proof/feedback.json) contains permitted values, outcomes and examples of failed proposals. A person, script or model can return a JSON array of new plans in the [example format](proposals.json). A single plan exported by the explorer also works. All ten fields are checked against the [compiler](joy/block/facet.py). New families still need a compiler implementation and tests.
 
-| Choice | What changes |
+| Fields | Decision |
 | --- | --- |
-| backend | Bit masks, raw ID lists, a span interpreter or jumps into native instruction chains |
-| scope | Keep Glide's set, allow safe removals, or allow any compiler-approved extra tests |
-| budget | Number of programs shared by 768 location and heading states |
-| penalty / peak | Weight fragmented runs and the more expensive side of a proposed merge |
-| run | Maximum length of a threaded span |
-| packing / order | Dispatch via pointers or aligned pages, then order programs by address, size or popularity |
-| project | Call the original projection, inline the common case or specialize four cardinal directions |
+| beam, phase | Walk a grid or compiled graph. Resolve wall tokens immediately or exploit a repeated hit. Choose the signs per ray or by quadrant. |
+| pane, normal | Classify window edges, test the interior first, or use the original clipper. Choose how to index the lighting and sign tables. |
+| vertical, ramp | Encode the curb offset and shift rise lookups for the camera’s eye height. Prepare roof heights per view or calculate them per column. |
+| slice, base | Restrict texture updates to reachable rows and pack live data. Compare regular base stores with generated row routines. |
+| lens, cache | Clamp minimum depth in the lens data or in code. Keep or retire the persistent wall profiles. |
 
-The [compiler](joy/block/weave.py) defines these choices. The search can combine them and repair bad combinations. Inventing a fundamentally different encoding still calls for a new lowering pass. For example, a proposal to share identical endings across programs would need a cost model, an encoder, a decoder and tests. Compare it with the existing families at a fixed RAM allowance. Record which piece the model suggested, which edits a person made and which claims the measurements support. This run measures programs. It cannot establish how much time AI saved.
+Three supplied proposals, controls, fresh samples, repair, mutation and crossover produced [120 trials](runs/facet/summary.json). Of these, 101 passed the training checks, 13 failed memory placement and six missed the 128-byte reserve. The [winning plan](runs/facet/winner.json) arose through a fifth-round mutation of a crossover. The graph algorithm itself was a supplied option. On training frames, evolution improved mean full time by 32 cycles over the strongest supplied proposal.
 
-## Inside the search
+The [ranker](forge/evolve.py) minimizes mean full cycles + 0.15 × p95 + 0.08 × maximum + 0.08 × largest positive regression. It retains a frontier in mean cost, maximum cost and free bytes. The PRG limit is 38,912 bytes. The linker and loader also enforce physical constraints.
 
-1. The existing city compiler enumerates 505,856 camera states. For each region and sector it keeps required IDs and a larger set of legal IDs. Forge reuses this analysis. The search scores only [48 northern samples](forge/routes.py). Geometry for the whole neighborhood is known at compile time. The southern route tests different cameras within that same city.
-2. A constrained merge pools states only when the union of required IDs fits inside the intersection of legal IDs. Each result preserves ascending paint order. A shortest-path pass partitions surviving sequences into spans with strides of one or two. The chosen decoder and projection routine go through the real assembler, memory placement and PRG packer. See [the emitted assembly](joy/block/.build/compiled.asm).
-3. The [CPU worker](forge/worker.js) compares 320 × 200 RGBA output, all 40 depth columns, camera values and selected gameplay state with Glide. A visual failure records the pose, first differing pixel, expected and actual colors, and total mismatched pixels. A [deliberate ink defect](proof/negative.json) tripped the check on frame zero. [Controls](proof/controls.txt) also cover 1,500 randomized encoding round trips and invalid input.
-4. [The search](forge/evolve.py) keeps a frontier in mean cycles, maximum cycles and free bytes. Its scalar score is mean + 0.15 × p95 + 0.08 × maximum + 0.08 × largest positive per-view regression. Lower wins. Selection retains family representatives, mixes parents, mutates them, samples fresh plans and retries smaller variants of failed layouts. Six rounds produced [108 records](runs/first/summary.json). Of those, 72 passed, 24 failed placement, eight lacked a compatible merge and four fell below the RAM reserve.
-5. After selection, the [validator](validate.py) boots the game again in py65 and compares the hashes and cycles against the JavaScript CPU. The implementations share opcode timing data. Every one of the 2,000 cell and heading entries is executed with a stub paint call to inspect its exact ID trace. The [extended sweep](streets.js) runs the real paint calls, with sprite data, color, depth, turns, camera holds and re-entry checked across 18,204 frame pairs per build. These are sampled checks. They do not prove correctness for every possible state.
+### Evidence and boundaries
 
-## A rejected visual idea
-
-The [skyline study](skyline.py) varies five material heights on a separate experimental track. The total remains fixed and the buildings retain their height ordering. It patches a running copy of Forge. Of 51 layouts including the original, 19 stayed within a 1% mean and 4% per-view changed-pixel budget on the training route.
-
-The chosen layout saved 322 training cycles per frame. On the quay it spent 83 more cycles per frame and changed 1.64% of pixels on average, peaking at 4.79%. [Inspect the trial](proof/skyline.json) or use the explorer’s image slider. Changed-pixel counts measure difference. They say little about whether a player likes a picture or whether it shimmers in motion. Neither disk uses this change.
-
-For another round, keep the published routes for regression checks and set aside a new route before looking at the next winner. The biggest measured target is still wall geometry. The next experiment could vary which wall profiles share code and how the 40 columns are grouped, while requiring the same final windows, signs and curb lines.
+- [Native ray sweep](proof/rays.json) compares 7,904 valid origins × 256 directions, followed by 128 reversed directions per origin. It checks 11 ray outputs including the hit surface, distance, wall bay and repeat flag. This isolates the ray kernel at column zero. It does not render two million complete screens.
+- [Frame sweep](proof/streets.txt) checks 18,204 frame pairs, including the final RGBA output, depth columns, sprites, color and motion. [Two CPU implementations](proof/validate.txt) agree on the route timings and images. They share opcode timing tables.
+- [Negative control](proof/negative.json) deliberately changes building heights. The checker identifies 621 wrong pixels in the first training view. The damaged program stays in memory only.
+- [Browser checks](proof/explorer.txt) compare six poses across all 64 camera headings, verify every recorded graph edge and test JSON export. A color match covers the simulated image. Lighting and motion on an actual CRT require a hardware test.
 
 ## Play on a C64
 
-Use a writable copy of [the game disk](Night-Shift-Forge.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Forge.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
+Use a writable copy of [the game disk](Night-Shift-Facet.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Facet.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
 
 | Action | C64 | Offline player |
 | --- | --- | --- |
@@ -142,4 +148,4 @@ sh build-all.sh
 sh verify-all.sh
 ```
 
-The build checks the three disks, both PRGs and the offline player against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the videos with ffmpeg. The comparison uses DejaVu Sans and DejaVu Sans Mono from /usr/share/fonts/truetype/dejavu. A default test run writes two temporary raw frame files for that comparison. The platform-independent game itself needs none of these build tools at runtime.
+The build checks the baseline, disk, PRG, offline player and ray explorer against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the videos with ffmpeg. The comparison uses DejaVu Sans and DejaVu Sans Mono from /usr/share/fonts/truetype/dejavu. A default test run writes two temporary raw frame files for that comparison. The platform-independent game itself needs none of these build tools at runtime.

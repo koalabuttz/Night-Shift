@@ -1,5 +1,4 @@
 {
-  "joy": "forge",
-  "lean": "forge-lean",
-  "play": "glide"
+  "joy": "facet",
+  "play": "forge-lean"
 }

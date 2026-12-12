@@ -1,8 +1,9 @@
 {
-  "id": "forge-lean",
-  "name": "Forge Lean",
+  "id": "facet",
+  "name": "Facet",
   "sha256": {
-    "d64": "e0efa1157bd092e907c9df2b56547117bd035a0a60d9d1125f58147c0dc8e616",
-    "prg": "2fd928ccf1d93c3f99080d8b776980c6f09e951f0dabed6185468aa91c808ad6"
+    "d64": "60ffefd8d32044bc8749f705a66b499bdfd9d258296de3d75b436a194950e566",
+    "prg": "d549cadff2d9c23a89afb8c32b9be4601d5c83d0b0aa1f70e8634b1b1a736ac7",
+    "html": "7bce9e8ea1509982fe2be09e114c31a2c6670b33b83c9101dee81e4604eadc77"
   }
 }

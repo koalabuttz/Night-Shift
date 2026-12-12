@@ -36,12 +36,12 @@ if __name__=='__main__':
     assert len(old)==len(new)==len(buttons)//4
     with open('proof/fixed-drive.csv','w') as f:
         fields=[k for k in old[0] if k not in ('cycles','cached')]
-        w=csv.DictWriter(f,fieldnames=fields+['glide','forge','old_cache','new_cache'])
+        w=csv.DictWriter(f,fieldnames=fields+['lean','facet','old_cache','new_cache'])
         w.writeheader()
         for a,b in zip(old,new):
             row={k:a[k] for k in fields}
             assert all(v==b[k] for k,v in row.items()),(a,b)
-            w.writerow(dict(**row,glide=a['cycles'],forge=b['cycles'],old_cache=a['cached'],new_cache=b['cached']))
+            w.writerow(dict(**row,lean=a['cycles'],facet=b['cycles'],old_cache=a['cached'],new_cache=b['cached']))
     for key in ('both full','both cached','new hit','lost hit','total'):
         choice=[(a['cycles'],b['cycles']) for a,b in zip(old,new) if key=='total' or (('both full','new hit'),('lost hit','both cached'))[a['cached']][b['cached']]==key]
         if choice:

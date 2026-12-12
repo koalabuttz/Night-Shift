@@ -1,0 +1,23 @@
+{
+  "detail": "paintbit",
+  "epoch": 1,
+  "id": "2d34ea996d44b1e0",
+  "origin": "mutation",
+  "parents": [
+    "0ced085eeda2a469"
+  ],
+  "plan": {
+    "base": "direct",
+    "beam": "fused",
+    "cache": "keep",
+    "lens": "legacy",
+    "normal": "legacy",
+    "pane": "legacy",
+    "phase": "per-ray",
+    "ramp": "table",
+    "slice": "legacy",
+    "vertical": "legacy"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

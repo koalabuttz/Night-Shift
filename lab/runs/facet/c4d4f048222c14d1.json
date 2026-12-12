@@ -1,0 +1,24 @@
+{
+  "binary": "d3a8a259d02d01b10a86f23d86d71d6a513eea1486ce885a0740014841dec2f3",
+  "detail": 120,
+  "epoch": 1,
+  "free": 120,
+  "id": "c4d4f048222c14d1",
+  "origin": "fresh",
+  "packed": 38683,
+  "parents": [],
+  "plan": {
+    "base": "legacy",
+    "beam": "graph",
+    "cache": "keep",
+    "lens": "legacy",
+    "normal": "inline",
+    "pane": "phase",
+    "phase": "per-ray",
+    "ramp": "table",
+    "slice": "live",
+    "vertical": "legacy"
+  },
+  "reason": "ram",
+  "status": "reject"
+}

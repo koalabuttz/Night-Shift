@@ -30,7 +30,7 @@ draw.text((W-26,27),'CPU SIMULATION    19,700 CYCLES PER IRQ',font=sub,fill=dim,
 draw.line((26,53,W-26,53),fill='#393452',width=2)
 duration=40*len(buttons)
 records=[]
-for x,key,caption,color in [(26,'play','GLIDE',coral),(686,'joy','FORGE',mint)]:
+for x,key,caption,color in [(26,'play','LEAN',coral),(686,'joy','FACET',mint)]:
     times=json.loads(Path('proof/'+key+'-ms.json').read_text())
     buf=Path(key+'-frames.rgb').read_bytes()
     stride=320*200*3
@@ -52,13 +52,13 @@ for x,key,caption,color in [(26,'play','GLIDE',coral),(686,'joy','FORGE',mint)]:
     draw.rectangle((x-1,103,x+640,504),outline='#443b60')
 with open('proof/fixed-drive.csv') as f:
     fullrows=[r for r in csv.DictReader(f) if r['old_cache']==r['new_cache']=='0']
-old,new=[mean(int(r[k]) for r in fullrows) for k in ['glide','forge']]
+old,new=[mean(int(r[k]) for r in fullrows) for k in ['lean','facet']]
 result=f'MATCHED TAXI VIEWS    /    {old:,.0f} → {new:,.0f} CYCLES    /    {(1-new/old)*100:.2f}% LESS'
 rate=50
 cmd=['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
      '-r',str(rate),'-i','-','-i','sound.wav','-c:a','aac','-b:a','128k','-vcodec','libx264',
      '-preset','fast','-crf','15','-threads','4','-pix_fmt','yuv420p','-movflags','+faststart',
-     'Night-Shift-Forge-Compare.mp4']
+     'Night-Shift-Facet-Compare.mp4']
 with subprocess.Popen(cmd,stdin=subprocess.PIPE) as video:
     for ms in range(0,duration+3000,1000//rate):
         out=canvas.copy()
@@ -73,8 +73,8 @@ with subprocess.Popen(cmd,stdin=subprocess.PIPE) as video:
         draw.line((26,554,W-26,554),fill='#393452',width=2)
         if ms<duration:
             active=traces[n]
-            draw.text((26,582),'FORGE WALLS',font=sub,fill=dim,anchor='lm')
-            for offset,col,label in [(187,mint,'REUSED'),(326,'#fff197','STORED'),(463,'#787291','OTHER')]:
+            draw.text((26,582),'FACET RAYS',font=sub,fill=dim,anchor='lm')
+            for offset,col,label in [(187,mint,'ADJACENT'),(326,'#fff197','MARCHED'),(463,'#787291','CACHED')]:
                 draw.rectangle((offset,575,offset+11,587),fill=col)
                 draw.text((offset+22,582),label,font=sub,fill=paper,anchor='lm')
             for j,k in enumerate(active):

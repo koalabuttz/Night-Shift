@@ -5,14 +5,14 @@ from hashlib import sha256
 ROOT=Path(__file__).resolve().parent
 os.chdir(ROOT)
 sys.path.insert(0,str(ROOT/'joy/block'))
-import weave
+import facet
 from forge.evolve import identifier
 def freeze(run,dest):
     run=Path(run)
     summary=json.loads((run/'summary.json').read_text())
     uid=summary['winner']
     spec=json.loads((run/(uid+'.json')).read_text())
-    plan=weave.check(json.loads((run/'winner.json').read_text()))
+    plan=facet.check(json.loads((run/'winner.json').read_text()))
     assert identifier(plan)==uid and spec['plan']==plan and spec['status']=='pass'
     out=Path(dest)
     if out.exists():raise SystemExit('Choose an unused output directory.')
@@ -20,8 +20,8 @@ def freeze(run,dest):
     with tempfile.TemporaryDirectory(dir=out.parent) as t:
         job=Path(t)/'candidate'
         target=job/'block'
-        shutil.copytree('joy/block',target,ignore=shutil.ignore_patterns('.build','__pycache__','selected.json'))
-        shutil.copy2(run/'winner.json',target/'selected.json')
+        shutil.copytree('joy/block',target,ignore=shutil.ignore_patterns('.build','__pycache__','facet.json'))
+        shutil.copy2(run/'winner.json',target/'facet.json')
         subprocess.run([sys.executable,str(target/'build.py')],check=True)
         assert sha256((target/'.build/extracted.prg').read_bytes()).hexdigest()==spec['binary']
         job.rename(out)
