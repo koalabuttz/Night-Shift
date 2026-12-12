@@ -1,7 +1,7 @@
-# Night Shift · Ray Reuse
+# Night Shift · Street Compiler
 
-**Build 06 · v5-ray-reuse**  
-Reuse adjacent ray hits where the wall projection agrees.
+**Build 07 · streetcompiler**  
+Bake street geometry and camera lookups into the program.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

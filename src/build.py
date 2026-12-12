@@ -7,6 +7,8 @@ from visuals import install
 from asm import assemble
 from disk import write_disk,extract
 ROOT=Path(__file__).resolve().parent
+(ROOT/'.build').mkdir(exist_ok=True)
+(ROOT.parent/'output/game').mkdir(parents=True,exist_ok=True)
 T,g=make();extra(T,g);install(T)
 T.pop("skypat")
 # Only traversable map cells are used as visibility-cache origins.
@@ -36,9 +38,9 @@ T['flatpaint']=b''.join(bytes([ink])*16 for ink in T['facadeink'])
 def series(prefix,main,offsets):
     pointers[prefix+'lo']=(main,offsets,0);pointers[prefix+'hi']=(main,offsets,8)
 pointers={}
-series('fx','floorx',[i*16 for i in range(64)])
-series('fy','floory',[i*16 for i in range(64)])
-series('vc','wallcache',[j*128 for j in range(16)])
+
+
+
 series('fp','flatpaint',[i*16 for i in range(9)])
 series('pg','paneglyphs',[j*16 for j in range(22)])
 series('pc','panecolors',T.pop('pcoffsets'))
@@ -53,7 +55,7 @@ xdists=list(range(32))+list(range(32,64,2))+list(range(64,96,4))
 T['xproj']=b''.join(xorig[i*48:(i+1)*48] for i in xdists)
 series('xp','xproj',[(i if i<32 else 32+(i-32)//2 if i<64 else 48+(i-64)//4)*48 for i in range(96)])
 series('art','art',T.pop('artoffs'))
-series('list','pointlist',T.pop('pointoffs'))
+
 for key,(main,offs,shift) in pointers.items():T[key]=bytes(len(offs))
 T['rowlo']=blob((0x4400+i*40) for i in range(25));T['rowhi']=blob((0x4400+i*40)>>8 for i in range(25))
 D={}
@@ -71,29 +73,29 @@ D.update(glyphptr=0x0c,paintptr=0x0e,wallgap=0x347,cellid=0x348,priorplane=0x349
 D.update(roofcut=0xca,basecut=0xcb,bandkey=0xcc,propindex=0xcd,curbrow=0xce,curbcut=0xcf,roadhead=0xd0,markrow=0xd1,linex=0xd2,liney=0xd3,endx=0xd4,endy=0xd5,linedx=0xd6,linedy=0xd7,linestepx=0xd8,linestepy=0xd9,lineerr=0xda,lineerr2=0xdb,lineglyph=0xdc,linedepth=0xdd,finepage=0x32f,finepart=0x330,spritecap=0x331,widex=0x332,expmaskx=0x333,prevcurb=0x334,prevside=0x335,prevdepth=0x336,curbindex=0x337,curbvalue=0x338,packedactors=0x339,outcount=0x33a,finalhigh=0x33b,finalwide=0x33c,finaltall=0x33d,oldbit=0x33e,singleid=0x33f,fxpos=0x5380,fypos=0x5388,fptr=0x5390,fcolor=0x5398,lastdeck=0x340,deckcount=0x341,stripidx=0x342,striplimit=0x343,nxsteps=0x26+6,nysteps=0x26+7,striptop=0x53a0,stripend=0x53a8,stripdepth=0x53b0,stripglyph=0x53b8);D['fpx']=0x26;D['fpy']=0x28;D['sptrval']=0x52c0;D['cacheart']=0x52d0;D['cachebank']=0x52d8;D['backflag']=0x31a;D['linechar']=0x80;D['linecolor']=0x94;D['maskbytes']=0xab;D['wallz']=0x5350
 for i,n in enumerate('adepth aby abx abxh akind arot xpos ypos xpos2 scolor'.split()):D[n]=0x5300+i*4
 src=(ROOT/'engine.asm').read_text().replace('@storecolumn','\n'.join(f'lda linechar+{j}\nsta ${0x4400+40*j:04x},x\nlda linecolor+{j}\nsta ${0x5800+40*j:04x},x' for j in range(25))).replace('@publish','\n'.join(f'lda ${0x5800+250*j:04x},x\nsta ${0xd800+250*j:04x},x' for j in range(4)))
-bg=[]
-for arr,base in [('bgchars',0x4400),('bgcolors',0x5800)]:
-    for v in sorted(set(T[arr])):
-        bg.append('lda #'+str(v))
-        for j,z in enumerate(T[arr]):
-            if v==z and (base!=0x4400 or j>=9) and (base!=0x5800 or 'skycolor'+str(j) not in T):bg.append(f'sta ${base+40*j:04x},x')
-bg += [f'lda pano{j},y\nsta ${0x4400+40*j:04x},x' for j in range(9)]
-bg += [f'lda skycolor{j},y\nsta ${0x5800+40*j:04x},x' for j in range(9) if 'skycolor'+str(j) in T]
-src=src.replace('@background','\n'.join(bg))
 wallcode=[]
 for j in range(25):
     wallcode.extend([f'wrow{j}: lda wallbands+{j*84},y','tay','lda (glyphptr),y',f'sta ${0x4400+40*j:04x},x','lda (paintptr),y',f'sta ${0x5800+40*j:04x},x','ldy bandkey'])
 wallcode+=['wrow25: lda wallbands,y','rts','wlow: .byte '+','.join('<wrow'+str(i) for i in range(26)),'whigh: .byte '+','.join('>wrow'+str(i) for i in range(26))]
 src=src.replace('@wallrows','\n'.join(wallcode))
-import re
-patches=[]
-def mark(m):
-    if m.group(1).startswith(('sta $47f8','sta $47f9')):return m.group(0)
-    name='target'+str(len(patches));patches.append(name);return name+': '+m.group(1)
-src=re.sub(r'(?m)^ *(sta \$4[4-7][0-9a-f]{2}(?:\+[0-9]+)?(?:,[xy])?) *$',mark,src)
-src += '\nflipstores:\n'+'\n'.join(f'lda {p}+2\neor #4\nsta {p}+2' for p in patches)+'\nldx #24\nfliprow: lda rowhi,x\neor #4\nsta rowhi,x\ndex\nbpl fliprow\nrts\n'
+import streetc,roads
+src=roads.emit(T,D,src)
+T.pop('pointlist')
+T.pop('pointoffs')
+src=streetc.visibility(T,D,src)
+src=streetc.raster(T,D,src)
+src=streetc.compositor(T,D,src)
+src=streetc.profiles(T,D,src)
+src=streetc.cameras(T,D,src)
+src=streetc.publish(src)
+src=streetc.walk(T,D,src)
+src=streetc.flip(src)
+T['reuse_mask']=bytes(40)
+_,_,code_end=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
+print("native code ends",hex(code_end))
+assert code_end<0x4000
 # Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
-regions=[[0x6780,0xd000],[0xe000,0xffe0],[0x2a80,0x4000],[0x0b00,0x1000]]
+regions=[[0x6780,0xd000],[0xe000,0xffe0],[code_end,0x4000],[0x0b00,0x1000]]
 loc={'smallpeds':0x6500,'smallprops':0x6680,'glyphs':0x4800,'props':0x5e00,'nearcars':0x6000}
 for k in sorted((k for k in T if k not in loc),key=lambda k:-len(T[k])):
     a=256 if k in ['rotprod','wallcache'] else 1
@@ -119,10 +121,16 @@ def flagged(a):
             v |= mask
     return v
 T['absXX'] = bytes(flagged(a) for a in range(256))
-# 40 bytes in unallocated space below the executable. Assembly rejects overlap.
-src += '\n.org $0f60\nreuse_mask: .byte ' + ','.join(map(str, [0]+[128 if d==1 else 64 for d in deltas])) + '\n'
+T['reuse_mask']=bytes([0]+[128 if d==1 else 64 for d in deltas])
+(ROOT/'.build/compiled.asm').write_text(src)
 mem,sy,end=assemble(src,T,D)
-print('code end',hex(sy['present']),'end',hex(end),'unused',[(b-a) for a,b in regions])
+print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
+layout = {
+    'code': {'address': 0x1000, 'bytes': code_end-0x1000},
+    'assets': {k: {'address': loc[k], 'bytes': len(T[k])} for k in sorted(T, key=loc.get)},
+    'unused_in_packing_regions': [{'address': a, 'bytes': b-a} for a,b in regions if a<b],
+}
+(ROOT/'.build/layout.json').write_text(json.dumps(layout,indent=2))
 # LZ stream is decoded backwards by a BASIC-compatible self-extractor.
 def compress(raw):
     data=raw[::-1];hist=collections.defaultdict(lambda:collections.deque(maxlen=40))

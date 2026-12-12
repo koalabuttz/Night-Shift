@@ -1,4 +1,5 @@
 {
   "baseline": "v5",
-  "candidate": "v5-ray-reuse"
+  "candidate": "v5-ray-reuse",
+  "compiled": "streetcompiler"
 }

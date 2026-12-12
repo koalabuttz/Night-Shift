@@ -1,8 +1,8 @@
 {
-  "id": "v5-ray-reuse",
-  "name": "Ray Reuse",
+  "id": "streetcompiler",
+  "name": "Street Compiler",
   "sha256": {
-    "d64": "638376c62b88ab3e0077650dc88ec5fba676c429a08b3b3670657f6ee54de2fc",
-    "prg": "ce7d43bafa8e34cfb9492310b2e5abaf72f91ddd22e54ffb35f39664fde0065f"
+    "d64": "d653cf6a4f4aae25d8c9dd3ff61b443ca59e060de506faf2066dc5544ee6b694",
+    "prg": "d71104194cdca29c16325e63ac38934235348a47c0d0d09878e7214e46ea8702"
   }
 }
