@@ -2,6 +2,10 @@
 
 Drive through a neon city on a 64 KB Commodore 64. Leave your car, take a taxi for a spin, wave to someone on the sidewalk, then come back twelve hours later and see who remembers you.
 
+**Why build this?** At WYŁOM Research we use modern computers and AI to look for techniques that give older machines new abilities. We can spend days searching for a rule that a stock C64 can use in a handful of instructions. The game must still work when the search is over and every model is gone.
+
+[Read the research proposal](docs/proposal.md) · Can we show you the street around a corner sooner and keep every window in the right place?
+
 ![A pink car on the avenue at sunset](docs/sunset.png) ![A taxi turning between two pedestrians](docs/taxi.png)
 
 These frames come from the **Pulse 25** CPU replay. The car can turn between street redraws, so the first movement of the steering wheel can show up before the next view of the city is ready.

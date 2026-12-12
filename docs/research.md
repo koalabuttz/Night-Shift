@@ -1,5 +1,7 @@
 # Reproduce a drive
 
+This guide reproduces Pulse 25 on `main`. The [research proposal](proposal.md) explains why we're building Night Shift, what the Tempo experiment taught us and what to try next.
+
 Pulse 25 lets the player sprite change on a 25 Hz simulation tick while the street redraws at its own pace. The test follows the same taxi through four handbrake turns. It measures the time from the first steering sample to publication of an angled sprite. It ends before display scanout.
 
 ## Current lab
