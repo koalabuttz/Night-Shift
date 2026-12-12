@@ -1,8 +1,8 @@
 {
-  "id": "player",
-  "name": "Player",
+  "id": "flow_solo",
+  "name": "Flow Solo",
   "sha256": {
-    "prg": "630cfcce88d90d10d3704a9366651d161ec1f5fa610150cf9a1df410e2e7cf14",
-    "d64": "651472a71488308db5064d4c7b3cd65d12c526d9e17a7953baec3b4db1ac678e"
+    "prg": "1337372ff68c9cac8400685bd1e83a0015fc11c8918a296f48d784febd4d6925",
+    "d64": "b605b194ed44c4c947c56d73caa624e3a7b0b11858fb181042b7b0ca3e058080"
   }
 }

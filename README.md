@@ -1,7 +1,7 @@
-# Night Shift · Player
+# Night Shift · Flow Solo
 
 This is an experimental configuration from the Pulse 25 lab. Its purpose is to
-isolate independent player sprite updates before the optional code generation passes. The released [Pulse 25 build](https://github.com/koalabuttz/Night-Shift/tree/main)
+enable the steering lookup while leaving the roof renderer unchanged. The released [Pulse 25 build](https://github.com/koalabuttz/Night-Shift/tree/main)
 combines the steering lookup, unrolled sprite test and shared roof dictionary.
 
 ## Reproduce the trial
