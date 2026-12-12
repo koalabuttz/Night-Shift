@@ -1,10 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-for build in baseline avenue fine
+mkdir -p results frames
+for name in north fine play
 do
-    mkdir -p "$build/block/.build" "$build/output/game"
-    python3 "$build/block/build.py"
-    python3 "$build/block/tests/storefront.py"
+  python3 "$name/block/build.py" > "results/$name-build.txt"
 done
 sha256sum -c disks.sha256

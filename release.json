@@ -1,8 +1,8 @@
 {
-  "id": "north-quay",
-  "name": "North Quay",
+  "id": "residents-32k",
+  "name": "Residents 32K",
   "sha256": {
-    "d64": "6da69ff6c1eb260b396cf2296d9445d00502991fee56467769a795610ea9e3bc",
-    "prg": "e3ec939e7b606fcecca61f7956d4243ae2b9b098e3ac64a483db17077a073c38"
+    "d64": "e9c24d3856b8a3e7fa93a92755957313219160ef19f2f7ed223df4fb7b3213ce",
+    "prg": "81a44f64fcf35f8e2767522ba8ef1e4d67cc60da51e21de733bb117fb42a9d0d"
   }
 }

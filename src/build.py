@@ -106,12 +106,17 @@ import ground
 src=ground.emit(src,T,D,pointers)
 src=streetc.flip(src)
 T['reuse_mask']=bytes(40)
-_,_,code_end=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
+from citizens import adapt
+src=adapt(src,T,D,pointers)
+_,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
+code_end=trial['mainend']
+print('Ledger end',hex(trial['bookend']))
 print("native code ends",hex(code_end))
-assert code_end<0x4000
+print('Archive end',hex(trial['archiveend']))
+assert trial["bookend"]<=0x6000 and code_end<0x4000 and trial['archiveend']<=0x1000
 # Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
-regions=[[0x6780,0xd000],[0xe000,0xffe0],[code_end,0x4000],[0x0b00,0x1000]]
-loc={'smallpeds':0x6500,'smallprops':0x6680,'glyphs':0x4800,'props':0x5e00,'nearcars':0x6000}
+regions=[[0x6780,0xd000],[0xe000,0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000],[0x5200,0x52c0]]
+loc={'smallpeds':0x6500,'smallprops':0x6680,'glyphs':0x4800,'nearcars':0x6000}
 for k in sorted((k for k in T if k not in loc),key=lambda k:-len(T[k])):
     a=256 if k in ['rotprod','wallcache'] else 1
     for pair in regions:
@@ -171,7 +176,7 @@ def compress(raw):
         i+=span
     flush()
     return (b''.join(tokens)+bytes([0]))[::-1]
-packed=compress(bytes(mem[0x0b00:end]))
+packed=compress(bytes(mem[0x0a00:end]))
 loader=(ROOT/'loader.asm').read_text()
 boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))
 assert be<=0x900 and len(packed)+0x900<0xa000

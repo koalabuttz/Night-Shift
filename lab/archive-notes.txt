@@ -1,65 +1,85 @@
-# Night Shift  /  North Quay
+# Night Shift • Residents
 
-The road rises to a short, flat crest before dropping back to street level. In Avenue, the same striped tile filled the height of the rail on both sides. On the climb, the strongest lines in the scene ran across the screen. North Quay follows the grade with cyan edges, violet shadows and warm lamps. The road still occupies the same place in the city.
+**Start with the 16,384-person city.** Drive the same route in the 32,768-person build and look at the sidewalks. Doubling the population gained 0.86 pedestrian sprites per sampled view and cost another 10,944 CPU cycles per main loop on average. At this point I would spend the next few kilobytes on more ways for people to react to you.
 
-![The two builds at drive sample 41](Night-Shift-North-Quay-Detail.png)
+Both disks target a standard 64 KB machine. No RAM expansion, model or network service runs in the game. This is an experimental build. I tested native code on a simulated CPU, with a separate memory and I/O model and a substitute for the KERNAL file interface. Physical hardware, real drive firmware, raster timing and sustained frame rate remain unverified.
 
-## Play
+![A 32K drive around the quay](Night-Shift-Residents.gif)
 
-Mount [Night-Shift-North-Quay.d64](Night-Shift-North-Quay.d64) as device 8. Type `LOAD"*",8,1` and then `RUN`. The [standalone PRG](Night-Shift-North-Quay.prg) contains the same program. Use a joystick in port 2. Up accelerates, down brakes or reverses, and left and right steer. Fire gets you out of the car or back in when you are close. Drive straight from the starting position, then turn left onto the raised road.
+## Play on the street
 
-## Inspect the crossing
+Mount a writable **copy** of Night-Shift-Residents-16K.d64 or Night-Shift-Residents-32K.d64 as device 8. Type `LOAD"*",8,1`, then `RUN`. Each equivalent PRG is included. You still need a disk for saves. Use a joystick in port 2. Center the stick and release fire when pressing a key. Hold keys until the game responds, then release.
 
-Open [the offline viewer](Night-Shift-North-Quay.html). **Ramp** opens at sample 41 of 122. Choose **Split** and drag the divider. Press **Play** to loop samples 32–57. **Drive** plays the full route. The left and right arrow keys step by one sample. A, B and S select Avenue, North Quay and Split. **Headlights** holds the camera still while steering changes.
+| Input | Result |
+| --- | --- |
+| Up, down, left, right | Accelerate, brake or reverse, steer. Walk and turn on foot. |
+| Fire | Leave your car or return to it when close. |
+| F1 | Pause and inspect the pedestrians in view. Press F1 again to return. |
+| Space | Wave to the pedestrian marked > when close enough. A first wave pauses them briefly. Later departures shift by five to eight steps. |
+| F3 | Advance the resident clock by half a day. The car and patrol stay where they are. |
+| F5 | Save to drive 8. Wait for green before removing the disk. |
+| F7 | Load the newest valid city on the disk for this profile. |
 
-The comparison uses the same joystick sequence and simulation ticks in both builds. [Frame 41](results/paired.txt) has the car at (74, 100), the camera at (84, 102), heading 188 and eye height 6. The captures decode the VIC bank, colors and sprite registers from completed native loops. Playback uses fixed sample durations. A real display can show different colors, timing and raster artifacts.
+Green indicates success. Cyan after a wave means you already know each other. Red can mean no one is in reach, a recent wave is still active or a disk operation failed. The keyboard is sampled once per completed render. A quick tap can be missed.
 
-## How the crossing works
+The F1 ledger uses hexadecimal. ID identifies the resident, RT their route, X and Y their coordinates, SLOT their place in the timetable, MO the raw profile byte and GO their preferred transport. A star marks a memory. A familiar coat briefly flashes white. People all walk in this build. Transport is profile data for a future system. The first encounter can hold one person at a time. Wait for the pause to finish before waving again.
 
-- [quay.asm](fine/block/quay.asm) intersects each eligible ray with the inside faces at Y = 92 and 108. [quay.py](fine/block/quay.py) supplies the lookup tables and generates the row stores for asphalt. The renderer shares the projection tables already used by the roofs and sidewalk. It tests the street walls and the crest before filling the road so distant storefronts disappear beneath it.
-- The rendered grade has a west slope from X = 48 to 63, a flat summit to 67 and an east slope down to 82. The projection uses thirds of a world unit. Along either slope, the change in height times the perspective scale simplifies to a third of the horizontal ray component. This avoids snapping the elevation to the nearest whole map coordinate. Player and camera movement retain the original integer height field.
-- [night.py](fine/block/night.py) generates a small set of rail segments. Each edge passes its last height to the next column. The heights fall on four-pixel intervals, with up to eight pixels of change across a character. The lower rim shares the existing curb tiles. Crossings of ten-unit intervals in world X trigger the lamps. Their reflections reuse the wet asphalt characters.
-- [roads.py](fine/block/roads.py) omits the old square reflectors. Each lane dash samples its own two elevations. For nearby oblique views of this road, the renderer uses the rotation tables at double or quadruple scale to preserve fractional sideways movement before projecting onto the screen.
+## Meet #4826
 
-## What it costs
+The two disks ending in **-Reunion.d64** each contain their own prewritten test save. Boot one, press F7 and then F1 promptly. Look for #4826 with a star. Resume and press F3 to see the return journey. The clock keeps moving between keystrokes. Load again to repeat. If the save cannot be read, the exact same file is also available through the atlas.
 
-| Nominal CPU cycles per loop | Avenue | North Quay | Change |
-| --- | ---: | ---: | ---: |
-| Sample 41 | 173,542 | 179,859 | +3.64% |
-| Climb and summit, samples 37–46, mean | 175,906 | 182,837 | +3.94% |
-| Crossing, samples 32–57, mean | 165,100 | 165,489 | +0.24% |
-| Full 122-sample drive, mean | 146,067 | 146,437 | +0.25% |
-| Full drive, maximum | 183,826 | 192,181 | +4.55% |
-| Separate 384-view benchmark, mean | 151,567 | 152,564 | +0.66% |
+Open **Night-Shift-Residents.html** offline for an easier comparison. It opens at midnight in world 9358. Jump 12 hours without waving and note (109, 48). Reset #4826, wave and jump 12 hours again. The same person is now at (109, 42). The load test save button imports the native 16K record at the first encounter. You can open either Reunion disk or a saved game copy, tap a walker, enter an ID or scrub the day. A new seed resets the memories. The map can wave from any distance. Its controls operate on a copy in the tab.
 
-[Drive measurements](results/span.txt) and [the broader benchmark](results/timing.txt) use py65 processor counts. The drive schedules two interrupts per simulation tick and a rendered sample every third tick. The loop timer excludes the separate interrupt calls. These measurements omit VIC-II contention and actual display scheduling. No physical C64 or VICE timing was measured. The new packed program occupies 33,434 bytes, up from 33,196. The asset packer leaves 296 bytes in its four regions.
+The real experiment in [reunion.py](reunion.py) used the game program twice per profile. In the control run, the resident was 23 steps into the walk home. In the other run we waved, wrote a 64-byte file, went to another block, cold-booted from the PRG, read the file and used F3. That walker was 17 steps into the same trip. The difference came from the remembered greeting. See [the log](results/reunion.txt) and [the two native](results/control.png) [screens](results/later.png).
 
-The camera still samples whole coordinates. On close, oblique views a steep edge can lag the real grade, and lamps can move by a full cell. The rails are scenery and add no new collision boundaries. The skyline uses 37 distinct patterns, down from 43. Some sparse sky details change elsewhere in the city.
+## How many people are there?
 
-## Checks
+| Quantity | 16,384 build | 32,768 build |
+| --- | ---: | ---: |
+| Stable identities in one world | 16,384 | 32,768 |
+| Citywide walking at once, mean | 86.25 | 172.50 |
+| Walking range for seed 9358, no waves | 74–101 | 157–186 |
+| Departure candidates per view | 24 | 48 |
+| Walking on six queried routes, mean | 15.55 | 32.45 |
+| Pedestrian sprites submitted, mean | 3.52 | 4.38 |
+| Sampled zero-pedestrian views out of 128 | 9 | 7 |
+| Main loop cycles, mean | 155,518 | 166,462 |
+| Main loop cycles, 95th percentile | 192,560 | 204,650 |
+| Largest sampled loop | 199,773 | 211,462 |
+| Mean increase over North Quay | 7.45% | 15.01% |
+| PRG size in bytes | 35,531 | 35,526 |
 
-- [spancheck.py](spancheck.py) compares 766 accepted heights against a separate floating-point projection over the crossing. Before clipping and tile selection, mean absolute error was 0.73 pixels and maximum error was 4.43 pixels. This check omits rejected intersections. It separately traces the final cyan runs at sample 41, covering 112 pixels on the left and 104 on the right. [Individual measurements](results/rail-samples.csv)
-- [The sweep](results/sweep.txt) compared camera state and all 40 wall depths with stock v5 across 7,904 player locations, 64 headings and two movement modes. All 1,011,712 poses matched those fields. It also checked roof and lane character allocation. A compact C interpreter runs the camera, geometry and road paint stages, with 32 py65 cross-checks per build. The sweep stops before sprites and presentation. It makes no judgment about visual quality.
-- [Roof publication](results/cache.txt) matched forced regeneration on all 122 screens. [Other tests](results/verify.txt) check the published roof shapes and steering. [Storefront checks](results/storefront.txt) exercise wall rays and collision. [The viewer test](results/viewer.txt) compares 244 rasters in a Node canvas.
-- [Avenue drive](results/avenue-drive.csv) and [North Quay drive](results/north-quay-drive.csv) contain the simulation states and cycle counts. Frame filenames start at 000, and the viewer starts numbering at 001.
+The population is the number of distinct people whose identity, current routine and greeting history can be recovered. Everyone has a stable ID and one independently writable bit. People share 32 routes and pairs of endpoints. Off-camera time passes by calculation. At home and at work, the game records a logical state at the door. There are no simulated interiors, independent minds, free navigation, pedestrian collision avoidance, conversations or personal vehicles. Two people can occupy the same point. An old acquaintance can also be dropped from a busy street by the sprite budget.
 
-## Reproduce
+The small build keeps even departure slots from the same world. IDs can span 0000–7FFF in either build. A matching seed keeps the same identity on the same route. Both profiles reserve the full 4,096-byte bitmap under I/O to preserve indexing. Half the bits go unused in 16K. The 32K result is the largest configuration tested in this design. It does not establish a general C64 limit. At this same four-kilobyte budget, two independent bits each would fit 16,384 people, or a full byte each would fit 4,096. Those richer profiles remain future work.
 
-The three source trees are `baseline` for stock v5, `avenue` for the previous release and `fine` for North Quay. Each build writes its own `output/game/night-shift-v5.d64`. The Python assembler and disk writer are included. Install the versions in [requirements-measured.txt](requirements-measured.txt) in a Python environment. Run from this directory on a little-endian system.
+### Where the work goes
+
+1. [The host compiler](fine/block/citizens.py) checks every point on 32 straight or bent walks against the street map and storefront. It ranks routes for each of 64 sectors. Four paths missed 43 of 1,380 same-sector samples. Six covered all of them. A route seen across a sector boundary can still be omitted.
+2. A seed-keyed permutation assigns the 32 × 1,024 route and departure pairs to unique 15-bit IDs. The seed comes from the CIA timer on startup and can repeat. The tests fix it to 9358 or 3A7C. The identity byte mix determines coat, time offset, transport preference and the size of a learned delay. [The ID lookup](fine/block/query.asm) can recover any resident without the camera.
+3. [The street query](fine/block/residents.asm) works backward from the clock. A day spans 65,536 simulation ticks. At 25 ticks per second that is 43 minutes 41.44 seconds. One step lasts four ticks. Departures are spaced 16 steps apart with up to seven steps of jitter. Even the longest walk plus jitter and learned delay takes at most 63 steps. Checking four slots in each direction covers all possible walkers on one selected route. Six routes give 48 candidates. Skipping odd slots halves that number. The count stays bounded even when every visitor has been greeted.
+4. The car, patrol and avatar get first use of the eight sprites. A detailed coupe takes four, a patrol takes two. Pedestrians compete for the remaining slots and have priority over props. With the detailed car visible that usually leaves two to four slots. Up to seven were submitted on foot. Eight were possible in one sampled driving view with the car clipped out. Sprites can be occluded or overlap. The game shares car artwork with the patrol and uses smaller street props to make room.
+5. [The archive](fine/block/archive.asm) stores a 33-byte header plus the encounter bitmap with zero runs compressed, followed by two rolling checksum bytes. The header includes clock, seed, player and patrol state, the pending encounter and number met. There are two alternating SEQ files on device 8. The 16K names are NSCITY16KA and NSCITY16KB, and 32K uses NSCITIZENA and NSCITIZENB. Keep those names free on a game disk. Loading checks both files. Saving recycles the older recognized slot and verifies by reading it again. A damaged file which occupies a slot can prevent a later save. Keep backups. Use a fresh disk copy before the 16-bit save counter wraps.
+
+### What we measured
+
+[capacity.py](capacity.py) boots each disk program using py65, then injects 128 matched views, spanning 16 positions or modes and eight time and heading variations. It checks that all 40 wall-depth bytes match the previous North Quay build and that each selected walker matches an independent forward timetable. The baseline mean was 144,733 cycles. The table includes the complete main loop excluding interrupt time and VIC bus stalls. Cost changes include the rendering tradeoffs. The 1K–8K rows in [the full sweep](results/capacity.json) are experimental slot filters in the 32K program. They have no separate disk images. The 16K and 32K rows use their actual release programs. See [all samples](results/trials.csv).
+
+The cycle counts are nominal CPU instruction costs. The highest observation depends on the route. The scripted drive reached 199,336 and 211,631 cycles respectively. The animation decodes the screen, character data, colors and sprites from 73 finished 32K game loops at five-tick sample intervals. Its playback cadence is fixed. The camera and renderer are native game code. The overhead atlas is a host visualization. Its geometry and timetable come from the same compiled city.
+
+### Reproduce
+
+Use Python 3.12 with the packages in requirements-measured.txt and Node.js for the atlas tests. From this folder run the following commands.
 
 ```sh
-sh build.sh
-python3 benchmark.py
-python3 sweep.py --jobs 6
-python3 verify.py
-python3 drive.py avenue
-python3 cachetest.py
-python3 accuracy.py
-python3 spancheck.py
-python3 viewer.py exports
-python3 detailview.py exports
-python3 export.py exports
-node test-ui.cjs exports/Night-Shift-North-Quay.html
+python3 -m pip install -r requirements-measured.txt
+./build.sh
+./verify.sh
 ```
 
-The sweep needs a C11 compiler named `cc`. Use `--limit 4` to sample four locations per worker. The cache test generates the North Quay drive and a control with forced roof updates. The video export uses FFmpeg with libx264, and labels use DejaVu Sans Mono regular and bold. Set `FONTDIR` to their directory if needed. The optional viewer test requires Node and `@napi-rs/canvas`. The viewer itself runs offline.
+The full game source is under play/block for 16K, fine/block for 32K and north/block for the original comparison. Each build writes the packed disk and assembly listing. The build script checks all three disk hashes. The verification script regenerates the reports, releases, demo saves, drive capture and atlas. The generated HTML is self-contained.
+
+- [Independent lookup checks](verify_people.py) covered every ID once in each of two worlds at varied offsets from departure, first with empty memory, then full memory. [The city census](census.py) counts walking intervals throughout a day. It checks 12 clock positions per seed and population against full enumeration.
+- [Keyboard and disk tests](persistence.py) cover the newest record, write protection, corruption, truncation and every memory bit set across cold boots. The byte stream and archive decisions run on the emulated CPU. The KERNAL calls are intercepted by a file double. The simulated drive cannot establish real IEC behavior, media safety or power loss recovery.
+- [IRQ checks](interrupted.py) interleave interrupts with rendering across the 16-bit clock rollover using two synthetic CPU budgets. [Replay](replay.py) injects joystick input. The storefront tests run 22,784 ray and 896 collision comparisons per release.
+- [The atlas checks](atlas_test.py) use Node with simulated DOM controls to compare 4,100 queries with Python, import both SEQ files and both demo disks, and repeat the greeting experiment. A browser layout test remains open. Optional @napi-rs/canvas renders the test map. The atlas itself needs only a browser.

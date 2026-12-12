@@ -3,7 +3,7 @@ import sys, json, hashlib
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT/'baseline/block'))
+sys.path.insert(0,str(ROOT/'north/block'))
 from disk import extract
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -29,6 +29,7 @@ class Build:
         m[address:address+len(prg)-2]=prg[2:]
         self.cpu=c=MPU(memory=m,pc=0x080d)
         self.until(s['mainloop'],2000000)
+        m=self.m
         # Charge each part of geometry for every subroutine it calls. Include
         # column advance in hit testing so sharing pays its own dispatch cost.
         back=m.index(bytes([0x20,s["deck"]&255,s["deck"]>>8,0xe6,s["column"]]),s["geometry"],s["geomdone"])+3

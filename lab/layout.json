@@ -1,5 +1,4 @@
 {
-  "avenue": "avenue",
-  "baseline": "v5",
-  "fine": "north-quay"
+  "fine": "residents-32k",
+  "north": "north-quay"
 }
