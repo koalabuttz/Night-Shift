@@ -1,7 +1,7 @@
-# Night Shift · Sweep
+# Night Shift · Coast
 
-**Build 16 · sweep**  
-Specialize the street geometry renderer.
+**Build 17 · coast**  
+Compile coverage, roof and band drawing paths.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

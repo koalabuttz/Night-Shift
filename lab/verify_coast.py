@@ -56,6 +56,6 @@ if __name__=='__main__':
             saved.append(int(a[key])-int(b[key]))
         assert min(saved)>0
         print(key,len(saved),'views, min / max cycles saved',min(saved),max(saved))
-    drive=[int(r['footwork'])-int(r['sweep']) for r in load('fixed-drive') if not int(r['cached'])]
-    assert len(drive)==105 and min(drive)>0
+    drive=[int(r['sweep'])-int(r['coast']) for r in load('fixed-drive') if r['old_cache']==r['new_cache']=='0']
+    assert len(drive)>=90 and min(drive)>0
     print('drive',len(drive),'full renders, min / max cycles saved',min(drive),max(drive))

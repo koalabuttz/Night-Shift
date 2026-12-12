@@ -114,6 +114,8 @@ import footwork
 src=footwork.apply(src,T,D,pointers)
 import sweep
 src=sweep.apply(src,T,D,pointers)
+import coast
+src=coast.apply(src,T,D,pointers)
 _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
 code_end=trial['mainend']
 print('Simulation end',hex(trial['driveend']))
@@ -123,13 +125,26 @@ print("native code ends",hex(code_end))
 print('Archive end',hex(trial['archiveend']))
 assert trial["bookend"]<=0x6000 and code_end<0x4000 and trial['archiveend']<=0x1000
 # Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
-regions=[[0x6800,0xd000],[0xe000,0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000]]
+regions=[[0x6800,0xd000],[trial["upperend"],0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000]]
 loc={'courier':0x5200,'smallpeds':0x6500,'smallprops':0x6700,'closepeds':0x5800,'glyphs':0x4800,'nearcars':0x6000}
-for k in sorted((k for k in T if k not in loc),key=lambda k:-len(T[k])):
-    a=256 if k in ['rotprod','wallcache'] else 1
+# Put hot, page-sized tables first. A 6510 indexed read that crosses
+# a page costs an extra cycle. Leave each alignment gap available to
+# smaller assets instead of giving it up permanently.
+def alignment(k):
+    if k in ('rotprod','wallcache','city','absXX','absYY','gainclass','panecolors',
+             'pow2','groundrise','joints','basis','minscale','mix','stripeimage'):
+        return 256
+    if k in ('panos','fisheye','ypix','loggap','xlimit') or k.startswith('skycolor'):
+        return 128
+    if k in ('paneglyphs','rimStroke','wallbands'):return 16
+    return 1
+assets=sorted((k for k in T if k not in loc),key=lambda k:(-alignment(k),-len(T[k])))
+for k in assets:
+    a=alignment(k)
     for pair in regions:
         adr=(pair[0]+a-1)//a*a
         if adr+len(T[k])<=pair[1]:
+            if pair[0]<adr:regions.append([pair[0],adr])
             loc[k]=adr;pair[0]=adr+len(T[k]);break
     else:raise ValueError(('cannot place',k,len(T[k]),regions))
 for key,(main,offs,shift) in pointers.items():T[key]=blob((loc[main]+x)>>shift for x in offs)
@@ -153,9 +168,11 @@ T['reuse_mask']=bytes([0]+[128 if d==1 else 64 for d in deltas])
 (ROOT/'.build/compiled.asm').write_text(src)
 mem,sy,end=assemble(src,T,D)
 sweep.validate(sy,T)
+coast.validate(sy,T,mem)
 print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
 layout = {
     'code': {'address': 0x1000, 'bytes': code_end-0x1000},
+    'upper_code': {'address':sy['uppercode'],'bytes':sy['upperend']-sy['uppercode']},
     'assets': {k: {'address': loc[k], 'bytes': len(T[k])} for k in sorted(T, key=loc.get)},
     'unused_in_packing_regions': [{'address': a, 'bytes': b-a} for a,b in regions if a<b],
 }
@@ -163,6 +180,7 @@ layout = {
 # LZ stream is decoded backwards by a BASIC-compatible self-extractor.
 from pack import compress
 packed=compress(bytes(mem[0x0a00:end]))
+print("Packed length",len(packed))
 loader=(ROOT/'loader.asm').read_text()
 boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))
 assert be<=0x900 and len(packed)+0x900<0xa000

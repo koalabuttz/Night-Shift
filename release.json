@@ -1,9 +1,9 @@
 {
-  "id": "sweep",
-  "name": "Sweep",
+  "id": "coast",
+  "name": "Coast",
   "sha256": {
-    "d64": "473ca4081018f7b28a0561c96e57629552295a7d2f7888da8da0afe338f5bd01",
-    "prg": "e12bae21f90d88200209c4c2c00a3560e4afdd145f715430321a23879b3f2095",
-    "html": "d1a51f458afdd0b07ea2e122d80262b4695cfda7721c6a43cef05800f87494bb"
+    "d64": "cc5ac8223148f3aff1fc1886b618bfaa2269b137f36ee81d05c988ddf4e2eae4",
+    "prg": "2605c7748b9b26e575f6e42de40b8770151f93b13da9cea12f82e797eba4fe4f",
+    "html": "283c663861cb55829379bad702e622edc8d15ea4b14b62eeee6649422fab65cd"
   }
 }

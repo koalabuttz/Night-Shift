@@ -1,61 +1,63 @@
-# Night Shift • Sweep
+# Night Shift • Coast
 
-[Play offline](Night-Shift-Sweep.html) · [Compare the two renderers](Night-Shift-Sweep-Compare.mp4) · [Watch the full 25 Hz tour](Night-Shift-Sweep.mp4)
+[Play offline](Night-Shift-Coast.html) · [Watch Sweep and Coast side by side](Night-Shift-Coast-Compare.mp4) · [Watch Coast at simulated CPU speed](Night-Shift-Coast.gif) · [See the 25 Hz tour with sound](Night-Shift-Coast.mp4)
 
-Sweep keeps the 40-column street and the sub-character windows, sloping roofs, wet pavement and people from Footwork. It cuts the average geometry cost by **10.6%** across 128 matched views. All 10,704 matched display checks produced the same pixels.
+Coast cuts **7.3%** from the average cost of a complete redraw across 128 views. Every matched frame in those views took fewer cycles. The 40 columns, sub-character window shapes, sloped roofs, wet reflections, street markings and 8,192 resident identities remain in place.
 
-To feel the steering, start the taxi demo in the browser and touch a driving control as the taxi climbs the ramp. To see the rendering speed under a simulated CPU budget, play the comparison. The browser can draw at 25 Hz and the controls run at 25 ticks per second. Neither rate predicts display speed on a C64.
+For a quick comparison, watch the taxi climb the bridge and turn near the crest. The two games receive the same inputs. Each side holds its last completed picture, so at a particular moment the cars may be in slightly different positions. In the offline player, tap the taxi demo and take over by touching a driving control. It can draw up to 25 Hz on a sufficiently fast host.
 
-## What changed
+## What the compiler changed
 
-The [compiler pass](joy/block/sweep.py) runs after the existing Footwork pass. The [generated assembly](joy/block/.build/compiled.asm) is included for inspection. The new routines run in the game itself.
+The [new pass](joy/block/coast.py) runs after Sweep. The [assembly](joy/block/.build/compiled.asm) shows the complete result. In the source tree and raw data, **play** is the previous Sweep build and **joy** is Coast.
 
-- **Ray traversal.** At a hit, the map cell and step direction identify the exact boundary. Measuring from the camera at that point saves updating two counters on the way through the grid.
-- **Windows.** Two neighboring rays can hit the same face with different directions. The renderer keeps the material and window endpoints, then recomputes range and lens correction. It excludes recessed glass and precomputed visibility hits from this shortcut. A shared plane test drives the roof and curb slopes.
-- **Roof edges.** Three overlapping 80-byte strips hold 40 eight-row edge shapes for each of three common backgrounds. This takes 240 bytes instead of 960. Three patterned backgrounds have dedicated code for their uncommon rows. The general compositor handles the rest.
-- **Wet pavement and walls.** One colour load serves a whole vertical reflection. Short branches enter the appropriate sequence of stores. The compiler checks the branch targets after assembly. The wall routine skips a redundant row under a partial roof and keeps its end marker until the height changes.
-- **Packing.** A [shortest-parse compressor](joy/block/pack.py) picks the least expensive split between literals and matches at build time. The same backwards loader expands the program. The packed PRG fell from 38,752 to 38,522 bytes. The [layout](joy/block/.build/layout.json) leaves 783 bytes across four gaps, with 398 bytes in the largest one.
+- **Building façades.** Adjacent columns often share the same arrangement of floors even as the windows change width. The compiler finds the rows each floor pattern can reach by enumerating eye heights, projected scales and materials. When the pattern changes, the C64 writes those row selectors into the drawing instructions. Each column still samples its own glass, brickwork and lighting. The table shrank from 2,100 to 1,636 bytes.
+- **Skyline.** The top nine rows enter the sky routine through a dedicated roof edge. The renderer keeps the last background tile and slope for each column. A changed pair queues a column number. During screen publication the game draws only those eight-byte characters directly into the active character set. This removes a 320-byte staging buffer. It also moves work into the screen update, so the full loop is the most useful comparison.
+- **Street.** The grid walk keeps its signed error in a CPU register. Screen projection tables omit offsets beyond both display edges. Each angled lane marking selects a dominant axis once, then advances just one error term per dot. Horizontal and vertical lines use the same integer rounding as before.
+- **Traffic.** The patrol planner was sharing two bytes with the renderer’s snapshot of the first two cars. An interrupt could replace their horizontal positions mid-frame. The planner now owns separate bytes at $08EA and $08EB. The snapshot takes less time with interrupts disabled. The resident loop calculates the one active departure in four directly.
+- **Stops.** When the camera, player, vehicle, damage, speed and dashboard match, the game can reuse the street during a chase or arrest. Pedestrians, patrol lights, cars and signs keep updating.
 
-Footwork’s [pedestrian artwork](joy/block/walkers.py), driving physics, 8,192 resident IDs, saves and stationary-scene cache remain in place. The source folders and raw traces use **play** for Footwork and **joy** for Sweep.
+The packed program dropped from 38,522 to 38,080 bytes. The [memory layout](joy/block/.build/layout.json) records 1,588 bytes across separate gaps. Its largest gap is 896 bytes. The linker places indexed tables on page boundaries where possible. The game uses ordinary 6502 instructions and the stock 64 KB configuration.
 
-## Measurement
+## How much faster
 
-The [stage benchmark](measure.py) boots each disk image and forces a full redraw at each of [128 poses](capacity.py). These CPU counts exclude interrupts and competition for memory with the video chip. Geometry runs from the geometry entry to the road-paint entry. The complete loop also includes setup, road markings, actors and publication of the screen.
+The [stage benchmark](measure.py) boots both disk programs. Each [camera probe](proof/poses.csv) forces a fresh street. CPU cycles below exclude interrupts and video-chip bus use. Each maximum is the largest observation in these 128 probes.
 
-| CPU cycles per full view | Footwork | Sweep | Reduction |
-| --- | ---: | ---: | ---: |
-| Geometry, mean | 94,385 | 84,422 | 10.6% |
-| Geometry, 95th percentile | 138,770 | 127,959 | 7.8% |
-| Geometry, largest observed | 142,643 | 131,971 | 7.5% |
-| Complete loop, mean | 148,126 | 136,689 | 7.7% |
-| Complete loop, largest observed | 196,441 | 185,348 | 5.6% |
-
-Every [matched view](proof/poses.csv) used fewer cycles. The [instruction profile](proof/columns.csv) charges each instruction to one address range and checks every sum against the stage timer. Roof edges saved 1,892 cycles per view on average and wet pavement saved 1,797. Together they account for 37% of the geometry savings. A few operations grew more expensive. Window endpoint code added 90 cycles on average, camera setup added 43, and the final screen update outside geometry added 47. Wall rows still take 10,880 cycles per view. They are a good place to look next.
-
-The [fixed-interval drive](proof/fixed-drive.csv) takes one picture every four simulation ticks. All 106 matched RGB hashes agree. One snapshot used the stationary cache. The remaining 105 full renders averaged 152,393 cycles in Footwork and 141,779 in Sweep, a 7.0% reduction. Sweep saved between 8,508 and 13,165 cycles on every full render in this drive.
-
-### Same joystick input, independent render times
-
-The [timed run](timing_irq.py) lets interrupts happen between instructions. It uses 50 interrupts per second, 25 simulation ticks per second, seed $9358 and the same [424-tick input sequence](tour.json) in both games. In 16.96 simulated seconds the patrol makes one arrest in each build.
-
-| Simulated budget per interrupt | Footwork | Sweep |
+| CPU cycles per view | Sweep | Coast |
 | --- | ---: | ---: |
-| 19,700 CPU cycles | 113 redraws · 6.66 Hz | 121 redraws · 7.13 Hz |
-| 17,200 CPU cycles | 95 redraws · 5.60 Hz | 104 redraws · 6.13 Hz |
+| Geometry, mean | 84,422 | 76,565 |
+| Road markings and lights, mean | 19,884 | 17,744 |
+| Actors, mean | 15,273 | 13,957 |
+| Screen publication, mean | 15,286 | 17,317 |
+| Complete loop including setup, mean | 136,689 | 126,754 |
+| Complete loop, 95th percentile | 174,618 | 164,584 |
+| Complete loop, largest observed | 185,348 | 175,791 |
 
-The [comparison video](Night-Shift-Sweep-Compare.mp4) and [Sweep animation](Night-Shift-Sweep.gif) use the higher budget. Each side in the video holds its last finished view until the next one is ready. The cars can look a little out of step when the two renderers sample the world at different moments. The counters include redraws at rest and repeated images. The [raw timing log](proof/timing.jsonl) includes the most expensive observed loop with interrupts.
+The [instruction profile](proof/columns.csv) counts each instruction from geometry entry up to road painting once. The wall rows including specialization saved 659 cycles per frame. Roof edge code in that interval fell by 5,055 cycles, while publication grew by 2,031. Combining geometry and publication gives a 5.8% saving. The [release checks](proof/release.txt) show the smallest and largest gains across views.
 
-These are py65 CPU simulations. Neither allowance models VIC-II bus steals, raster timing, disk latency or a physical SID. Sound in both videos is a synthesis from the tour’s register values. Real C64 speed remains unmeasured. The 12–15 Hz target for sustained full redraws remains open.
+The [fixed drive](proof/fixed-drive.csv) takes a snapshot every four simulation ticks. All 106 RGB hashes agree. Both programs fully redrew 100 of those frames, averaging **142,106 → 132,406 cycles**. Coast saved between 6,170 and 11,779 cycles on each of the 100 full draws. Both reused one picture. Coast reused five more while stopped. Including those six gives [10.6% savings across the drive](proof/fixed-drive.txt).
+
+### A timed taxi run
+
+The [interrupt test](timing_irq.py) feeds the same [424 ticks of joystick input](tour.json) to both programs under py65. Interrupts can fall between instructions. Both start from seed $9358 with 50 interrupts and 25 simulation ticks per second. Each completes one arrest. The table counts full street draws completed from tick 31 through 344, a 12.56-second interval starting at the taxi pickup. The second budget checks sensitivity to a smaller CPU allowance.
+
+| Cycles per interrupt | Sweep | Coast |
+| --- | ---: | ---: |
+| 19,700 | 82 draws · 6.53 Hz | 88 draws · 7.01 Hz |
+| 17,200 | 70 draws · 5.57 Hz | 76 draws · 6.05 Hz |
+
+The [comparison video](Night-Shift-Coast-Compare.mp4) uses the higher budget. Its running counters show the whole 16.96 seconds. The closing card isolates the taxi interval. Coast finished 180 loops in the whole run, comprising 112 full draws and 68 cached updates. Sweep finished 121 loops, with 109 full draws and 12 cached updates. The higher total reflects extended stops. [Interval counts](proof/cadence.txt) and [raw timings](proof/timing.jsonl) are included.
+
+A physical C64 still needs testing. This simulation omits VIC-II bus contention and raster timing. The late writes to roof characters deserve particular attention for visible changes during screen scanout. The sound mix approximates the SID registers. Sustaining 12–15 full street draws per second remains an open goal.
 
 ## Verification
 
-- [Display checks](streets.js) cover 3,000 randomized views at three times each, 1,280 reversal probes and all 424 taxi ticks. They compare visible glyph bytes and ink, all 40 wall depths, sprite data and the final 320 × 200 RGBA image. [Results](proof/streets.txt) include 4,685 full draws and 6,019 cache hits. This is a sampled regression test against Footwork. Both versions can share an existing visual defect.
-- [Storefront tests](proof/shops.txt) include 22,784 ray comparisons and 896 collision probes against a separate map model. [Packing tests](proof/release.txt) compare 640 small cases with an independent decoder and exhaustive token costs.
-- [CPU parity](proof/parity.txt) covers 40 RGB hashes and a save file. [Resident checks](proof/memory.txt) cover two seeds. [Walking tests](proof/footsteps.txt) check four directions, sprite banks, the ledger and save/load. [Browser checks](proof/browser.txt) and [demo checks](proof/demo.txt) cover mobile controls, takeover and desktop play.
+- [14,064 display comparisons](proof/streets.txt) cover 3,000 randomized poses at three times, 1,280 reversals, 424 taxi ticks and 3,360 stationary patrol checks against forced full draws. All compared RGBA pixels, glyphs, colour, active sprite data and wall depths matched. These paired tests sample equivalent game states between ticks. They can preserve defects common to both versions.
+- The [interrupt test for traffic](coherence.py) takes a snapshot and delivers two interrupts just before camera setup on every tick. The [results](proof/coherence.txt) show changes in 215 of 424 Sweep snapshots and zero Coast snapshots. That is a deliberate stress condition. The number of visible glitches in ordinary play is unknown.
+- [Storefront checks](proof/shops.txt) use an independent map model. [CPU parity checks](proof/parity.txt) compare 40 RGB hashes and a save record. [Resident tests](proof/memory.txt) cover two seeds. [Walking](proof/footsteps.txt), [browser](proof/browser.txt) and [tour](proof/demo.txt) checks cover on-foot start, the ledger, controls, touch takeover and save/load.
 
 ## Play on a C64
 
-Use a writable copy of [the game disk](Night-Shift-Sweep.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Sweep.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
+Use a writable copy of [the game disk](Night-Shift-Coast.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Coast.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
 
 | Action | C64 | Offline player |
 | --- | --- | --- |

@@ -35,13 +35,15 @@ if __name__=='__main__':
         old,new=pool.map(run,('play','joy'))
     assert len(old)==len(new)==len(buttons)//4
     with open('proof/fixed-drive.csv','w') as f:
-        w=csv.DictWriter(f,fieldnames=[k for k in old[0] if k!='cycles']+['footwork','sweep'])
+        fields=[k for k in old[0] if k not in ('cycles','cached')]
+        w=csv.DictWriter(f,fieldnames=fields+['sweep','coast','old_cache','new_cache'])
         w.writeheader()
         for a,b in zip(old,new):
-            row={k:v for k,v in a.items() if k!='cycles'}
+            row={k:a[k] for k in fields}
             assert all(v==b[k] for k,v in row.items()),(a,b)
-            w.writerow(dict(**row,footwork=a['cycles'],sweep=b['cycles']))
-    for key in (0,1):
-        a=[r['cycles'] for r in old if r['cached']==key]
-        b=[r['cycles'] for r in new if r['cached']==key]
-        if a:print('cached' if key else 'full',len(a),'mean',round(mean(a)),round(mean(b)),'max',max(a),max(b),'saved %',round(100*(1-mean(b)/mean(a)),2))
+            w.writerow(dict(**row,sweep=a['cycles'],coast=b['cycles'],old_cache=a['cached'],new_cache=b['cached']))
+    for key in ('both full','both cached','new hit','lost hit','total'):
+        choice=[(a['cycles'],b['cycles']) for a,b in zip(old,new) if key=='total' or (('both full','new hit'),('lost hit','both cached'))[a['cached']][b['cached']]==key]
+        if choice:
+            a,b=zip(*choice)
+            print(key,len(a),'mean',round(mean(a)),round(mean(b)),'max',max(a),max(b),'saved %',round(100*(1-mean(b)/mean(a)),2))

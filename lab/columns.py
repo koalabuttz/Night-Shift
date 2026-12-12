@@ -30,6 +30,8 @@ def measure(name):
         lo,hi=s[start],s[end]
         assert hi>lo and set(regions[lo:hi])=={'other helpers'}
         regions[lo:hi]=[label]*(hi-lo)
+    if 'roofentry0' in s:
+        regions[s['roofentry0']:s['checkscene']]=['roof edges']*(s['checkscene']-s['roofentry0'])
     rows=[]
     for n,(x,y,h,car,t) in enumerate(poses()):
         for k,v in dict(px=x,py=y,yaw=h,cyaw=h,driving=car,ride=0 if car else 255,
@@ -58,7 +60,7 @@ if __name__=='__main__':
         assert sum(row.values())==int(expected['geometry'])
     with open('proof/columns.csv','w') as f:
         w=csv.writer(f)
-        w.writerow(['region','footwork','sweep','cycles_saved'])
+        w.writerow(['region','sweep','coast','cycles_saved'])
         for label in [t[0] for t in ranges]+['other helpers']:
             u,v=(sum(r[label] for r in rows)/len(rows) for rows in (a,b))
             w.writerow([label,round(u,2),round(v,2),round(u-v,2)])

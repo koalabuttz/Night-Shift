@@ -69,3 +69,22 @@ for(const [button,duration] of require('./tour.json')){
 }
 console.log('Reversal probes and taxi inputs',{turns,drive,total:changed+skipped,changed,skipped})
 
+// Hold a view across patrol, escape and arrest changes. Force the
+// reference to draw even when idle. Compare against the live cache.
+a=before();b=after()
+const begin=skipped
+let probes=0
+for(let j=0;j<240;j++){
+    let x,y
+    do{x=rand(128);y=rand(128)}while(b.m[S.city+(y>>3)*16+(x>>3)]||(x>=116&&y>=40&&y<64))
+    let h=rand(64)*4,car=rand(2),t=rand(65536)
+    for(let [wanted,escape,stall] of [[0,0,0],[1,196,0],[1,191,0],[1,180,0],[1,179,0],[1,94,0],[2,66,0],[3,65,0],[3,1,0],[0,0,55],[0,0,20],[0,0,1],[0,0,0],[0,0,0]]){
+        const state={px:x,py:y,cyaw:h,yaw:h,driving:car,ride:car?1:255,speed:0,
+                     ticks:t&255,clockH:(t>>8)&255,wanted,escape,stall}
+        for(let [k,v] of Object.entries(state)){a.m[P[k]]=v;b.m[S[k]]=v}
+        a.m[P.validscene]=0
+        a.frame();b.frame();same('patrol '+j+' '+t)
+        t+=5;probes++
+    }
+}
+console.log('Patrol holds against forced full draws',{probes,hits:skipped-begin,total:changed+skipped,changed,skipped})

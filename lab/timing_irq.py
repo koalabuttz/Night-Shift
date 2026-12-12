@@ -1,5 +1,5 @@
 """Interrupt mainline code mid-instruction stream. No VIC or IEC emulation.
-Two CPU budgets per interrupt, comparing Sweep and Footwork."""
+Two CPU budgets per interrupt, comparing Coast and Sweep."""
 from run import World
 from machine import Native
 import json,csv
@@ -35,7 +35,7 @@ def trial(arg):
     step()
     if c.pc==s['mainloop']:
         dt=c.processorCycles-last;cycles.append(dt);last=c.processorCycles
-        shots.append({k:b.read(k) for k in 'px py speed yaw driving ride wanted impact slide arrests outcount visibleN'.split() if k in s}|dict(tick=ticks//2,cycles=dt))
+        shots.append({k:b.read(k) for k in 'px py speed yaw driving ride wanted impact slide arrests outcount visibleN'.split() if k in s}|dict(tick=ticks//2,cycles=dt,cached=int(bool(b.read('fastpass')))))
         assert b.read('outcount')<=8
         if budget==19700:
             gif.append(b.framepic().quantize(palette=pal,dither=Image.Dither.NONE).resize((960,600),Image.Resampling.NEAREST))
@@ -48,8 +48,8 @@ def trial(arg):
     lengths=[end-begin for begin,end in zip(times,times[1:])]+[170]
     Path('proof/'+name+'-ms.json').write_text(json.dumps(times))
     Path(name+'-frames.rgb').write_bytes(b''.join(pic.convert('RGB').resize((320,200),Image.Resampling.NEAREST).tobytes() for pic in gif))
-    if name=='joy':gif[0].save('Night-Shift-Sweep.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
- return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
+    if name=='joy':gif[0].save('Night-Shift-Coast.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
+ return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),full=sum(1-r['cached'] for r in shots),moving_segment=sum(31<=r['tick']<345 for r in shots),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
 if __name__=='__main__':
  with ProcessPoolExecutor(3) as pool:
     for r in pool.map(trial,[('joy',19700),('joy',17200),('play',19700),('play',17200)]):print(json.dumps(r),flush=True)
