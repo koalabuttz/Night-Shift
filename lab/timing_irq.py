@@ -1,5 +1,5 @@
 """Interrupt mainline code mid-instruction stream. No VIC or IEC emulation.
-Two CPU budgets per interrupt, plus the earlier Residents program."""
+Two CPU budgets per interrupt, plus the original Joyride program."""
 from run import World
 from machine import Native
 import json,csv
@@ -41,11 +41,11 @@ def trial(arg):
  assert b.read('ticks')+256*b.read('clockH')==len(buttons)
  with open(f'proof/{name}-{budget}.csv','w') as f:
     w=csv.DictWriter(f,fieldnames=list(shots[0]));w.writeheader();w.writerows(shots)
- if name=='joy':assert b.read('ride')==1 and b.read('arrests')==1
+ assert b.read('ride')==1 and b.read('arrests')==1
  if gif:
     lengths=[end-begin for begin,end in zip(times,times[1:])]+[170]
-    gif[0].save('Night-Shift-Joyride.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
+    gif[0].save('Night-Shift-Footwork.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
  return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
 if __name__=='__main__':
  with ProcessPoolExecutor(3) as pool:
-    for r in pool.map(trial,[('joy',19700),('joy',17200),('play',19700)]):print(json.dumps(r),flush=True)
+    for r in pool.map(trial,[('joy',19700),('joy',17200),('play',19700),('play',17200)]):print(json.dumps(r),flush=True)

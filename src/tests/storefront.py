@@ -80,7 +80,7 @@ for x, y in poses:
             memory[symbols[var]] = value
         cpu.pc=symbols['nextcol']
         run_until(symbols['havewallbay'])
-        vx=read('ax')*(1 if read('stepx')==1 else -1)
+        vx=read('ax')*(1 if read('stepx')<128 else -1)
         vy=read('ay')*(1 if read('stepy')==16 else -1)
         expected=reference(x,y,vx,vy)
         actual=(read('side'), read('wallgap'), read('mat'))

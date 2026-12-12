@@ -6,6 +6,11 @@ python3 joy/block/tests/storefront.py > proof/shops.txt
 python3 lab.py > proof/lab.txt
 python3 memories.py >proof/memory.txt
 python3 measure.py >proof/measure.txt
+python3 compare.py >proof/compare.txt
+node streets.js >proof/streets.txt
+node footsteps.js >proof/footsteps.txt
+node speed.js >proof/speed.json
+python3 crossing.py
 python3 parity.py > proof/parity.txt
 node fuzz.js > proof/fuzz.txt
 python3 timing_irq.py >proof/timing.jsonl

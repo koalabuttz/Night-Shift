@@ -1,10 +1,10 @@
 // Execute the same packed program as the disk. This host supplies the
 // keyboard, two interrupt calls per tick and a sequential file service.
-function startCity(seed=0x9358,files={}){
+function startCity(seed=0x9358,files={},crossing=false){
  const m=new Uint8Array(65536),io=new Uint8Array(4096),rgb=new Uint8ClampedArray(320*200*4)
  m.set(program.subarray(2),2049);m[1]=55;m[0x2a6]=1
  io[0xc04]=seed^0x58;io[0xc05]=(seed>>8)^0x93
- let a=0,x=0,y=0,p=36,s=255,pc=0x80d,key=0,joy=0,opened='',name='',chan=0,pos=0,ledger=false
+ let a=0,x=0,y=0,p=36,s=255,pc=0x80d,key=0,joy=crossing?16:0,opened='',name='',chan=0,pos=0,ledger=false
  const rd=k=>{
     if(k<53248||k>57343||!(m[1]&3)||!(m[1]&4))return m[k]
     if(k===0xdc00)return 255^joy
@@ -54,6 +54,7 @@ function startCity(seed=0x9358,files={}){
     }while(pc!==stop)
  }
  run(S.mainloop)
+ joy=0
  function step(buttons=0){
    joy=buttons
    for(let i=0;i<2;i++){
@@ -73,20 +74,32 @@ function startCity(seed=0x9358,files={}){
    key=0;ledger=false;frame()
  }
  const img=new Uint32Array(rgb.buffer)
+ // Expand each of the 4,096 possible colour/row pairs once. Masks and
+ // custom character RAM remain live, including newly drawn lane markings.
+ const dots=new Uint32Array(16*256*8)
+ let colors=-1
  function pixels(){
     const screen=16384+(io[24]>>4)*1024, font=16384+((io[24]&14)<<10)
-    let t=0
-    for(let row=0;row<200;row++){
-      for(let col=0;col<40;col++){
-        const k=(row>>3)*40+col
-        const shade=io[2048+k]&15,mask=m[font+m[screen+k]*8+(row&7)]
-        if(shade<8){
-           for(let u=7;u>=0;u--)img[t++]=C[(mask&(1<<u))?shade:io[33]]
-        }else for(let u=6;u>=0;u-=2){
-          let h=(mask>>u)&3,c=C[h===3?shade&7:io[33+h]]
-          img[t++]=c;img[t++]=c
+    const next=io[33]|io[34]<<8|io[35]<<16
+    if(colors!==next){
+      colors=next
+      for(let shade=0,t=0;shade<16;shade++)for(let mask=0;mask<256;mask++){
+        if(shade<8)for(let u=7;u>=0;u--)dots[t++]=C[mask&(1<<u)?shade:io[33]]
+        else for(let u=6;u>=0;u-=2){
+          const h=mask>>u&3,c=C[h===3?shade&7:io[33+h]]
+          dots[t++]=c;dots[t++]=c
         }
       }
+    }
+    for(let cell=0,base=0;cell<1000;cell++){
+       const shade=(io[2048+cell]&15)<<11, glyph=font+(m[screen+cell]<<3)
+       for(let row=0,t=base;row<8;row++,t+=320){
+          const q=shade|(m[glyph+row]<<3)
+          img[t]=dots[q];img[t+1]=dots[q+1];img[t+2]=dots[q+2];img[t+3]=dots[q+3]
+          img[t+4]=dots[q+4];img[t+5]=dots[q+5];img[t+6]=dots[q+6];img[t+7]=dots[q+7]
+       }
+       base+=8
+       if(cell%40===39)base+=2240
     }
     for(let i=7;i>=0;i--){
       const f=1<<i

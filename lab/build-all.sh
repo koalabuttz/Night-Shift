@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 mkdir -p proof
 python3 play/block/build.py > proof/baseline.txt
 python3 joy/block/build.py > proof/build.txt
-cp joy/output/game/night-shift-v5.d64 Night-Shift-Joyride.d64
-cp joy/block/.build/extracted.prg Night-Shift-Joyride.prg
+cp joy/output/game/night-shift-v5.d64 Night-Shift-Footwork.d64
+cp joy/block/.build/extracted.prg Night-Shift-Footwork.prg
 python3 host.py
 sha256sum -c disks.sha256

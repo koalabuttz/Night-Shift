@@ -110,6 +110,8 @@ from citizens import adapt
 src=adapt(src,T,D,pointers)
 import ride
 src=ride.drive(src,T,D,pointers)
+import footwork
+src=footwork.apply(src,T,D,pointers)
 _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
 code_end=trial['mainend']
 print('Simulation end',hex(trial['driveend']))
@@ -119,8 +121,8 @@ print("native code ends",hex(code_end))
 print('Archive end',hex(trial['archiveend']))
 assert trial["bookend"]<=0x6000 and code_end<0x4000 and trial['archiveend']<=0x1000
 # Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
-regions=[[0x6780,0xd000],[0xe000,0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000],[0x5200,0x52c0]]
-loc={'smallpeds':0x6500,'smallprops':0x6680,'glyphs':0x4800,'nearcars':0x6000}
+regions=[[0x6800,0xd000],[0xe000,0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000]]
+loc={'courier':0x5200,'smallpeds':0x6500,'smallprops':0x6700,'closepeds':0x5800,'glyphs':0x4800,'nearcars':0x6000}
 for k in sorted((k for k in T if k not in loc),key=lambda k:-len(T[k])):
     a=256 if k in ['rotprod','wallcache'] else 1
     for pair in regions:
@@ -134,7 +136,7 @@ for k in T:
 # Pack reuse flags after precalc has finished with the raw direction table.
 # The renderer steps by one or two angle units between adjacent columns.
 def wall_query(a):
-    return (a//16, T['absXX'][a], T['absYY'][a], T['stepXX'][a], T['stepYY'][a])
+    return (a//16, T['absXX'][a], T['absYY'][a])
 lens = T['rayoff']
 deltas = [(b-a)%256 for a,b in zip(lens, lens[1:])]
 assert len(lens)==40 and set(deltas)<={1,2} and max(T['absXX'])<16

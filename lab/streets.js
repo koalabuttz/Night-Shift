@@ -1,0 +1,53 @@
+// Load each packaged binary from the same boot vector in the JS CPU host.
+// Compare the visible character bitmap and colour even if slots differ.
+const fs=require('fs'),assert=require('node:assert/strict')
+const pre=fs.readFileSync('runtime.js','utf8')
+const symbols=key=>require('./'+key+'/block/.build/symbols.json')
+const P=symbols('play'),S=symbols('joy')
+const previous=pre.replace(/const S=.*?, C=/,'const S='+JSON.stringify(P)+', C=').replace(/atob\('[^']+'/,"atob('"+fs.readFileSync('play/block/.build/extracted.prg').toString('base64')+"'")
+const before=Function('module',previous+';return startCity')({})
+const after=require('./runtime').startCity
+const a=before(),b=after()
+let seed=122630,changed=0,skipped=0,signs=0,people=0
+const rand=n=>Math.floor(((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*n)
+const same=(j)=>{
+  const left=16384+(a.io[24]>>4)*1024,right=16384+(b.io[24]>>4)*1024
+  for(let i=0;i<1000;i++){
+    let c=a.m[left+i],d=b.m[right+i]
+    const check=a.io[2048+i]===b.io[2048+i]
+    let same=true
+    if(c!==d||c>=192)for(let k=0;k<8;k++)if(a.m[18432+c*8+k]!==b.m[18432+d*8+k])same=false
+    if(!same||!check)throw Error('Street mismatch '+JSON.stringify({j,x:b.r('px'),y:b.r('py'),h:b.r('yaw'),car:b.r('driving'),cell:i,c,d,ink1:a.io[2048+i],ink2:b.io[2048+i],fast:b.m[S.fastpass]}))
+  }
+  for(let i=0;i<40;i++)assert.equal(a.m[P.wallz+i],b.m[S.wallz+i])
+  for(let k of ['visibleN','outcount','walkN','acount'])assert.equal(a.m[P[k]],b.m[S[k]])
+  for(let k=0;k<16;k++)if(a.io[21]&(1<<(k>>1)))assert.equal(a.io[k],b.io[k])
+  for(let field of [16,21,23,29])assert.equal(a.io[field],b.io[field])
+  for(let k=0;k<b.r('outcount');k++){
+    assert.equal(a.io[39+k],b.io[39+k])
+    let ptr=a.m[left+1016+k],upd=b.m[right+1016+k]
+    if(ptr>=148&&ptr<=153){
+      assert((upd>=72&&upd<=75)||(upd>=96&&upd<=111)||(upd>=148&&upd<=155))
+      people++
+      continue
+    }
+    for(let n=0;n<63;n++)assert.equal(a.m[16384+ptr*64+n],b.m[16384+upd*64+n],'object pixels '+[j,k,ptr,upd,n])
+  }
+  if(b.m[S.fastpass])skipped++
+  else changed++
+  signs+=b.m[S.signs]
+}
+let places=0
+for(let j=0;j<1800;j++){
+ let x,y
+ do{x=rand(128);y=rand(128)}while(b.m[S.city+(y>>3)*16+(x>>3)]||(x>=116&&y>=40&&y<64))
+ let angle=rand(256),car=rand(2),t=rand(65536),speed=rand(8),yaw=(angle+rand(49)-24)&255
+ for(let n of [0,5,20]){
+   const state={px:x,py:y,cyaw:angle,yaw,driving:car,ride:car?randCar():255,ticks:t+n&255,clockH:t+n>>8&255,speed}
+   function randCar(){return j%7}
+   for(const [key,v] of Object.entries(state)){a.m[P[key]]=v;b.m[S[key]]=v}
+   a.frame();b.frame();same(j)
+ }
+ places++
+}
+console.log({places,changed,skipped,signs,people})

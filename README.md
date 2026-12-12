@@ -1,7 +1,7 @@
-# Night Shift · Joyride
+# Night Shift · Footwork
 
-**Build 14 · joyride**  
-Add drivable traffic, on-foot exploration and police pursuit.
+**Build 15 · footwork**  
+Animate pedestrians and refine their silhouettes.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

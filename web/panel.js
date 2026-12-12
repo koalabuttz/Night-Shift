@@ -29,6 +29,12 @@ $('demo').onclick=()=>{
  clear();city=startCity(0x9358,disk);city.frame();sequence=0;started=true;paused=false;demoAt=0;paint()
 }
 
+$('crossing').onclick=()=>{
+ if(started)return
+ clear();city=startCity(0x9358,disk,true)
+ city.frame();sequence=0;balance=0;started=true;paused=false;demoAt=-1
+ say('Sunset crossing · X to wave',2800);paint()
+}
 const r=k=>city.r(k), fileLabel=()=>hex(r('seedL')+256*r('seedH'))
 const mapbg=document.createElement('canvas');mapbg.width=mapbg.height=384
 const bg=mapbg.getContext('2d')
@@ -54,12 +60,14 @@ function radar(){
  g.save();g.translate(r('px')*3,r('py')*3);g.rotate(-r('yaw')*Math.PI/128);g.fillStyle='#88f1d6';g.lineWidth=5;g.lineJoin='round';g.beginPath();g.moveTo(0,17);g.lineTo(-11,-12);g.lineTo(0,-7);g.lineTo(11,-12);g.closePath();g.stroke();g.fill();g.restore()
 }
 function say(s,ms=2300){message=s;flashUntil=performance.now()+ms}
+let canvasImage
 function paint(){
  $('demo').textContent=demoAt>=0?'Take over':started?'Demo on a fresh drive':'▶ Play taxi demo'
+ $('crossing').hidden=started
  $('demo').disabled=started&&demoAt<0
  const z=city.m,id=r('ride'),inCar=!!r('driving'),mph=r('speed'),v=mph>127?256-mph:mph
  if(city.ledger){$('book').textContent=city.roster();$('book').classList.add('open')}
- else{$('book').classList.remove('open');screen2.putImageData(new ImageData(city.pixels(),320,200),0,0)}
+ else{$('book').classList.remove('open');const pixels=city.pixels();if(canvasImage?.data!==pixels)canvasImage=new ImageData(pixels,320,200);screen2.putImageData(canvasImage,0,0)}
  $('ledger').textContent=city.ledger?'Back':'Ledger'
  $('heat').textContent='★'.repeat(Math.min(3,r('wanted')))+'☆'.repeat(Math.max(0,3-r('wanted')))
  $('type').textContent=inCar?types[id]:'On foot';$('coat').style.background=inCar?coats[id]:'#88f1d6'

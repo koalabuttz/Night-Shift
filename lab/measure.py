@@ -12,6 +12,7 @@ def bench(version):
  for n,(x,y,h,car,t) in enumerate(poses()):
     for k,v in dict(px=x,py=y,yaw=h,cyaw=h,driving=car,ticks=t&255,clockH=t>>8,parkedx=97,parkedy=34,ride=0 if car else 255).items():
         if k in b.s:b.m[b.s[k]]=v
+    if 'validscene' in b.s:b.m[b.s['validscene']]=0
     c=b.cpu;st=c.processorCycles;c.step()
     timing=[]
     for k in ('geometry','roadpaint','actors','present','mainloop'):

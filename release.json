@@ -1,9 +1,9 @@
 {
-  "id": "joyride",
-  "name": "Joyride",
+  "id": "footwork",
+  "name": "Footwork",
   "sha256": {
-    "d64": "cd99df5971df360fbbb79efb7910a87e6fd1fb0a056ff314c96a82dcc6d6a79a",
-    "prg": "ca8d40c2355f22923fd013901217d8529ecea9161fca06381a53cae3e8c9e3e4",
-    "html": "2deb317cfaff2915ee9ef932eb93717ae768720c87712df5a1b2b982c5f09af7"
+    "d64": "0d730d5be23c8adb50ce61a29286e7d6bee6f033dd56195f680e8ee89ac5f1ee",
+    "prg": "e0e40f486c244e4c816b1d26a17f9e0f3f33d85de6065cda283a52303bd1f606",
+    "html": "c1871cb30149500294dcf1fe0c4aa9f66dc2886ba1a7f1884f25809ec33ab784"
   }
 }

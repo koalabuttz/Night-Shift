@@ -6,7 +6,7 @@ from PIL import Image
 import sys
 def stamp(b):
     s,m=b.s,b.m
-    return bytes(m[0x300:0x30e])+bytes(m[0x360:0x3a3])+bytes([b.read('ticks')])+bytes(m[0x490:0x49c])+bytes(m[0xdc00:0xe000])
+    return bytes(m[0x300:0x30e])+bytes(m[0x360:0x3a3])+bytes([b.read('ticks')])+bytes(m[s['seedL']:s['seedL']+12])+bytes(m[0xdc00:0xe000])
 def jump(b,i):
     x,y,*_=b.cars()[i]
     b.set(driving=0,ride=255,px=x,py=y,speed=0,pfx=0,pfy=0,lastbutton=0,stall=0)
