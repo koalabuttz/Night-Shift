@@ -1,8 +1,8 @@
 {
-  "id": "pulse",
-  "name": "Pulse",
+  "id": "player",
+  "name": "Player",
   "sha256": {
-    "d64": "ff7be680238711a64a41c033b12a8da7e603de50fcecae76c2cd0c9ab73eb30b",
-    "prg": "e5fc881939e02709754d5d0d6a4d136da48210a37e791420d851ce61bd1cf17e"
+    "prg": "630cfcce88d90d10d3704a9366651d161ec1f5fa610150cf9a1df410e2e7cf14",
+    "d64": "651472a71488308db5064d4c7b3cd65d12c526d9e17a7953baec3b4db1ac678e"
   }
 }

@@ -136,6 +136,8 @@ def assemble_game(T,D,pointers,src,proposal,output):
     if proposal is not None:
         src=facet.apply(src,T,D,pointers,proposal)
 
+    import pulse25
+    src=pulse25.inject(src,T,D)
     _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
     code_end=trial['mainend']
     print('Simulation end',hex(trial['driveend']))

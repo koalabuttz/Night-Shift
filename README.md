@@ -1,14 +1,12 @@
-# Night Shift · Pulse
+# Night Shift · Player
 
-**Build 22 · pulse**  
-Sample the live car heading just before selecting its sprite.
+This is an experimental configuration from the Pulse 25 lab. Its purpose is to
+isolate independent player sprite updates before the optional code generation passes. The released [Pulse 25 build](https://github.com/koalabuttz/Night-Shift/tree/main)
+combines the steering lookup, unrolled sprite test and shared roof dictionary.
 
-Night Shift is a street driving experiment for the Commodore 64. The assembly,
-asset generators and disk builder live in [src/](src/).
+## Reproduce the trial
 
-## Build and verify
-
-Use Python 3.12 and Make. From the repository root, run
+With Python 3.12 and Make, run
 
 ```sh
 python3 -m venv .venv
@@ -17,15 +15,8 @@ python -m pip install -r requirements.txt
 make check
 ```
 
-This builds `dist/night-shift.d64` and `dist/night-shift.prg` and compares their
-SHA-256 hashes with [release.json](release.json). Use `make` for local changes.
-On a C64, mount the disk in drive 8 and enter `LOAD"*",8,1` followed by `RUN`.
-
-## Experiments
-
-Use `make lab` in a full clone to assemble the [lab](lab/) and its native baselines
-in a fresh directory under `dist/`. Run the experiment scripts from there.
-The original lab notes describe the archive layout. Generated reports, captures
-and media referenced there are omitted from Git.
+The native disk and program in `dist/` must match the SHA-256 digests in
+[release.json](release.json). Mount a writable copy of the disk in drive 8,
+enter `LOAD"*",8,1`, then `RUN`. Use joystick port 2.
 
 [GNU General Public License v3](LICENSE)
