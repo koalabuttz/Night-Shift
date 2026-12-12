@@ -14,8 +14,8 @@ def install(T):
         n=reserved.pop(0);put(n,im);return n
     def tile(rows):return Image.fromarray(np.array([[int(v) for v in row] for row in rows],dtype=np.uint8))
     T['roofedge']=bytes(claim(tile(['3333']*(q*2)+['2222']+['1111']*(7-q*2))) for q in range(4))
-    T['baseedge']=bytes(claim(tile(['1111']*(q*2)+['0000']+['2222']*(7-q*2))) for q in range(4))
-    T['curbedge']=bytes(claim(tile(['2222']*(q*2)+['2222','0000']+['1111']*(6-q*2))) for q in range(4))
+    T['baseedge']=bytes(claim(tile(['3333']*(q*2)+['1111']+['2222']*(7-q*2))) for q in range(4))
+    T['revealedge']=bytes(claim(tile(['1111']*(q*2)+['0000']+['2222']*(7-q*2))) for q in range(4))
     T['paving']=bytes([claim(tile(['2222','2222','2222','2222','2222','2222','2222','2222'])),
                         claim(tile(['2222','2222','2222','2222','2222','2222','2222','2122']))])
     T['walkgap']=bytes(min(18,round(2.4*15/max(a,1))) for a in range(16))
@@ -40,7 +40,7 @@ def install(T):
     put(88,tile(['1111','1331','1331','1331','1111','1111','1111','1111']))
     put(89,tile(['1111','1111','1131','1131','1111','1111','1111','1111']))
     put(90,tile(['2222','1111','1111','1111','1111','1111','1111','1111']))
-    put(91,tile(['1111']*8))
+    put(91,tile(['3333']*8))
     put(93,tile(['1111','1111','1131','1131','1131','1131','1111','1111']))
     put(94,tile(['1111','1111','1111','1333','1333','1111','1111','1111']))
 
@@ -58,10 +58,10 @@ def install(T):
         low[(33+q)*8:(34+q)*8]=pack_tile(tile(['3333']*(q*2)+['1111']+['2222']*(7-q*2)))
         low[(41+q)*8:(42+q)*8]=pack_tile(tile(['2222']*(q*2)+['1111']+['2222']*(7-q*2)))
     T['roofedge']=bytes(range(33,37))+T['roofedge']
-    T['baseedge']=bytes(range(41,45))+T['baseedge']
+    T['baseedge']=bytes(range(41,45))+T['baseedge']+T.pop('revealedge')
     from facades import build_panes
     charset=low+bytearray(b''.join(chars))
     build_panes(T,charset)
     T['glyphs']=bytes(charset)
-    T['heights']=bytes([0,8,13,18,6,10])
+    T['heights']=bytes([0,8,13,18,6,10,8,13,8])
     T['elev']=bytes(min(124,round(h*88/max(d,1))) for h in range(16) for d in range(128))

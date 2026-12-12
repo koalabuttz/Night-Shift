@@ -157,6 +157,15 @@ irqdone:
 ; Simulation has its own scratch locations and never touches the renderer.
 cell_sim:
  ; A = x, X = y. Returns material, zero for a street.
+ cmp #116
+ bcc cell_sim_grid
+ cpx #40
+ bcc cell_sim_grid
+ cpx #64
+ bcs cell_sim_grid
+ lda #6
+ rts
+cell_sim_grid:
  lsr
  lsr
  lsr
@@ -530,6 +539,15 @@ snapcopy:
  rts
 ; Camera ray is shortened against world solids.
 cell_view:
+ cmp #116
+ bcc cell_view_grid
+ cpx #40
+ bcc cell_view_grid
+ cpx #64
+ bcs cell_view_grid
+ lda #6
+ rts
+cell_view_grid:
  lsr
  lsr
  lsr
@@ -833,6 +851,8 @@ rayonlyx:
  lda #255
  bne rayx
 hitx:
+ cpy #6
+ beq shopfront
  sty mat
  txa
  and #$f0
@@ -848,7 +868,43 @@ hitx:
  adc gapx
  ldx ax
  jmp getrange
+; The normal DDA reaches the rear cell at x=120. The shop glass is at
+; x=116. A ray grazing a side reveal can cross the glass first.
+shopfront:
+ lda #6
+ sta mat
+ lda #0
+ sta side
+ lda #255
+ sta wallbay
+ lda #116
+ sec
+ sbc camx
+ ldx ax
+ jmp getrange
 hity:
+ cpx #$4e
+ bne farreveal
+ lda stepy
+ bpl normalhity
+ ldy #7
+ bne revealhit
+farreveal:
+ cpx #$8e
+ bne normalhity
+ lda stepy
+ bmi normalhity
+ ldy #8
+revealhit:
+ lda stepx
+ bmi normalhity
+ lda ay
+ asl
+ asl
+ cmp err
+ beq normalhity
+ bcs shopfront
+normalhity:
  sty mat
  txa
  and #15
@@ -921,6 +977,17 @@ alongxpos:
  clc
  adc camx
 alongend:
+ ldx mat
+ cpx #6
+ bne regularbay
+ cmp #40
+ bcs shoplowok
+ lda #40
+shoplowok:
+ cmp #64
+ bcc regularbay
+ lda #63
+regularbay:
  and #$f8
  sta wallbay
 havewallbay:
@@ -982,6 +1049,32 @@ baseok:
  sta bot
  lda basecut
  bmi curbclipped
+ lda mat
+ cmp #6
+ bcc regularcurb
+ ; The straight curb continues in front of the recessed door and its two sides.
+ lda #110
+ sec
+ sbc camx
+ bcc curbclipped
+ beq curbclipped
+ tay
+ ldx ax
+ lda rangelo,x
+ sta cacheptr
+ lda rangehi,x
+ sta cacheptr+1
+ lda (cacheptr),y
+ tay
+ ldx column
+ lda fishlo,x
+ sta cacheptr
+ lda fishhi,x
+ sta cacheptr+1
+ lda (cacheptr),y
+ beq curbclipped
+ jmp curbdepth
+regularcurb:
  ldx ax
  lda side
  beq curbaxis
@@ -992,6 +1085,7 @@ curbaxis:
  sbc walkgap,x
  bcc curbclipped
  beq curbclipped
+curbdepth:
  tay
  lda (tabptr),y
  clc
@@ -1141,9 +1235,8 @@ autojmp0wallend:
  sta destptr
  lda rowhi,x
  sta destptr+1
- lda side
- asl
- asl
+ ldy mat
+ lda plinthbank,y
  ora basecut
  tay
  lda baseedge,y
@@ -1153,7 +1246,9 @@ autojmp0wallend:
  and #3
  ora #$58
  sta destptr+1
- lda #8
+ ldy mat
+ lda facadeink,y
+ ldy column
  sta (destptr),y
  cpx curbrow
  bcc autojmp1wallend
@@ -1225,6 +1320,25 @@ jumpwall:jmp (tabptr)
  ; The jambs are points on the actual wall plane. Cache both projected ends
  ; while successive wall rays hit the same eight-unit-wide section.
 windowcolumn:
+ ldx mat
+ cpx #7
+ bcc frontwindows
+ ; Flat reveal uses the same row routine. Invalidate the bay cache because
+ ; that routine shares the two indirect pointers with ordinary windows.
+ lda #255
+ sta prioraxis
+ lda #<revealchars
+ sta glyphptr
+ lda #>revealchars
+ sta glyphptr+1
+ lda #<flatpaint
+ sta paintptr
+ lda #>flatpaint
+ sta paintptr+1
+ lda #0
+ sta bandkey
+ rts
+frontwindows:
  lda side
  beq planex
  lda camy
@@ -1327,6 +1441,16 @@ leftfront:
  clc
  adc eyeclass,x
  sta bandkey
+ ldx mat
+ lda facadebank,x
+ sta openingbank
+ beq stonewindows
+ lda fplo,x
+ sta paintptr
+ lda fphi,x
+ sta paintptr+1
+ jmp coverage
+stonewindows:
  lda wallbay
  lsr
  lsr
@@ -1399,11 +1523,8 @@ skipmullion:
 noopening:
  lda #0
 paneindex:
- ldx side
- bne dimface
  clc
- adc #11
-dimface:
+ adc openingbank
  tax
  lda pglo,x
  sta glyphptr
@@ -2811,7 +2932,7 @@ plainroad:
  lda fxworld
  and #7
  cmp #2
- lda #91
+ lda #80
  bcs plaindeck
  lda #90
 plaindeck:

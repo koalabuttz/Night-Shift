@@ -1,8 +1,8 @@
 {
-  "id": "v4",
-  "name": "Window panes",
+  "id": "v5",
+  "name": "Visibility cache",
   "sha256": {
-    "d64": "041c3e8d16abeba759b56673b25575407229b17f7e86dc7a4718b23fe804233d",
-    "prg": "5920a5c40681b10a2e9e648211e6d6703360982a4afa0639ccff99c763d9761f"
+    "d64": "8703933c6f781e51236c5a9aae3e865c45b633267c36cea9baee97418cd1123c",
+    "prg": "566937cab70ad2f4b1195b218acbe4bc9dd38380fc5aab0d12e7212ada9262e7"
   }
 }

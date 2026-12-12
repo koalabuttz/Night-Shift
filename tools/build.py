@@ -39,12 +39,12 @@ def build(root=ROOT, *, web=False, destination=None):
     return release, destination
 
 
-def check(release, directory):
+def check(release, directory, web=False):
     for kind, expected in release["sha256"].items():
         file = directory / f"night-shift.{kind}"
+        if kind == "html" and not web:
+            continue
         if not file.exists():
-            if kind == "html":
-                continue
             raise SystemExit(f"Missing {file}")
         actual = hashlib.sha256(file.read_bytes()).hexdigest()
         if actual != expected:
@@ -59,5 +59,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     release, directory = build(web=args.web)
     if args.check:
-        check(release, directory)
+        check(release, directory, args.web)
     print(f"Built {release['id']} in {directory}")

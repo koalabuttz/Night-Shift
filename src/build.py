@@ -26,13 +26,20 @@ T['groundrow']=bytes(max(0,min(25,9+(min(124,round(abs(z)*88/d))//4)*(1 if z>=0 
 
 T['bitval']=bytes(1<<n for n in range(8))
 T['activebits']=bytes((1<<n)-1 for n in range(9))
-T['wallshade']=bytes([8,12,11,12,11,14])
+# Foreground ink is the facade paint on coloured buildings. Window colours on
+# the stone building still come from its per-room lighting table.
+T['facadeink']=bytes([8,10,8,14,13,12,13,8,8])
+T['facadebank']=bytes([0,11,0,11,11,11,11,0,0])
+T['plinthbank']=bytes([0,4,0,4,4,4,4,8,8])
+T['revealchars']=bytes([80])*16
+T['flatpaint']=b''.join(bytes([ink])*16 for ink in T['facadeink'])
 def series(prefix,main,offsets):
     pointers[prefix+'lo']=(main,offsets,0);pointers[prefix+'hi']=(main,offsets,8)
 pointers={}
 series('fx','floorx',[i*16 for i in range(64)])
 series('fy','floory',[i*16 for i in range(64)])
 series('vc','wallcache',[j*128 for j in range(16)])
+series('fp','flatpaint',[i*16 for i in range(9)])
 series('pg','paneglyphs',[j*16 for j in range(22)])
 series('pc','panecolors',T.pop('pcoffsets'))
 series('range','rangeaxis',[i*128 for i in range(16)])
@@ -60,7 +67,7 @@ variables('i_cell i_tmp i_off i_page i_dx i_dxh i_dy i_dyh i_frac i_new',0xe8)
 variables('offx offy tmpcell camx camy camcell eye angle column rayang ax ay stepx stepy gapx gapy err errx erry raycell mat side rawdist depth ucoord tex top bot temp phase paint dx ptemp ltemp objx objy objz objd lateral objpx objpxhi objcol zdelta zone pointidx pointid acount slot enmask expmask xmask atype adir best actorid size doubled tmp offsetx',0x34)
 variables('sinmask sinadd cosmask cosadd runleft rleval glyph0 glyph1 glyph2 glyph3 floorlim fxworld fyworld fidx floorz floorstyle fres deckrow deckcol floorflag camfloor copyneeded',0xb1)
 for i,n in enumerate('sinptr cosptr cacheptr tabptr listptr destptr srcptr'.split()):D[n]=0x16+i*2
-D.update(glyphptr=0x0c,paintptr=0x0e,wallgap=0x347,cellid=0x348,priorplane=0x349,priorbay=0x34a,priormat=0x34b,prioraxis=0x34c,wallplane=0x34d,wallbay=0x34e,winleft=0x34f,winright=0x350,glassstyle=0x351,leftpoint=0x352,rightpoint=0x353,colleft=0x354,xtmp=0x355,jambdepth=0x356,mullion=0x357)
+D.update(glyphptr=0x0c,paintptr=0x0e,wallgap=0x347,cellid=0x348,priorplane=0x349,priorbay=0x34a,priormat=0x34b,prioraxis=0x34c,wallplane=0x34d,wallbay=0x34e,winleft=0x34f,winright=0x350,glassstyle=0x351,leftpoint=0x352,rightpoint=0x353,colleft=0x354,xtmp=0x355,jambdepth=0x356,mullion=0x357,openingbank=0x358)
 D.update(roofcut=0xca,basecut=0xcb,bandkey=0xcc,propindex=0xcd,curbrow=0xce,curbcut=0xcf,roadhead=0xd0,markrow=0xd1,linex=0xd2,liney=0xd3,endx=0xd4,endy=0xd5,linedx=0xd6,linedy=0xd7,linestepx=0xd8,linestepy=0xd9,lineerr=0xda,lineerr2=0xdb,lineglyph=0xdc,linedepth=0xdd,finepage=0x32f,finepart=0x330,spritecap=0x331,widex=0x332,expmaskx=0x333,prevcurb=0x334,prevside=0x335,prevdepth=0x336,curbindex=0x337,curbvalue=0x338,packedactors=0x339,outcount=0x33a,finalhigh=0x33b,finalwide=0x33c,finaltall=0x33d,oldbit=0x33e,singleid=0x33f,fxpos=0x5380,fypos=0x5388,fptr=0x5390,fcolor=0x5398,lastdeck=0x340,deckcount=0x341,stripidx=0x342,striplimit=0x343,nxsteps=0x26+6,nysteps=0x26+7,striptop=0x53a0,stripend=0x53a8,stripdepth=0x53b0,stripglyph=0x53b8);D['fpx']=0x26;D['fpy']=0x28;D['sptrval']=0x52c0;D['cacheart']=0x52d0;D['cachebank']=0x52d8;D['backflag']=0x31a;D['linechar']=0x80;D['linecolor']=0x94;D['maskbytes']=0xab;D['wallz']=0x5350
 for i,n in enumerate('adepth aby abx abxh akind arot xpos ypos xpos2 scolor'.split()):D[n]=0x5300+i*4
 src=(ROOT/'engine.asm').read_text().replace('@storecolumn','\n'.join(f'lda linechar+{j}\nsta ${0x4400+40*j:04x},x\nlda linecolor+{j}\nsta ${0x5800+40*j:04x},x' for j in range(25))).replace('@publish','\n'.join(f'lda ${0x5800+250*j:04x},x\nsta ${0xd800+250*j:04x},x' for j in range(4)))
@@ -131,7 +138,7 @@ boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))
 assert be<=0x900 and len(packed)+0x900<0xa000
 prg=b'\x01\x08'+bytes(boot[0x801:0x900])+packed
 image=write_disk(prg);assert extract(image)==prg
-(ROOT.parent/'output/game/night-shift-v4.d64').write_bytes(image)
+(ROOT.parent/'output/game/night-shift-v5.d64').write_bytes(image)
 (ROOT/'.build/extracted.prg').write_bytes(extract(image));(ROOT/'.build/symbols.json').write_text(json.dumps(sy))
 (ROOT/'.build/image.bin').write_bytes(mem[0x1000:end])
 print('D64',len(image),'PRG',len(prg),'end of packed data',hex(0x900+len(packed)))

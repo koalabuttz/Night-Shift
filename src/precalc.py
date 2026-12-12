@@ -31,6 +31,10 @@ def extra(T,g):
                             else:
                                 cx+=sx;e+=8*ay;axis=0;edge=(cx+(sx<0))*8
                             if g[cy,cx]:break
+                        # The setback uses an exact half-cell intersection at runtime.
+                        if (cx==15 and 5<=cy<8) or (axis==1 and cx==14 and cy in (4,8)):
+                            good=False
+                            break
                         now=(axis,edge,int(g[cy,cx]))
                         if result is None:result=now
                         if now!=result:good=False;break

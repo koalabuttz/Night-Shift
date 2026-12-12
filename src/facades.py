@@ -9,7 +9,7 @@ def build_panes(t, charset):
     vert=[(a,b) for a in (0,2,6) for b in (2,6,8) if a<b]
     assert len(horiz)==10 and len(vert)==6
     lookup=[]
-    for base,blank in [(1,80),(2,t['paving'][0])]:
+    for base,glass,blank in [(2,3,t['paving'][0]),(3,0,91)]:
         for shape in [None]+horiz:
             row=[blank]*8
             if shape:
@@ -17,15 +17,15 @@ def build_panes(t, charset):
                 for vid,(top,bottom) in enumerate(vert,1):
                     code=next(slots); row[vid]=code
                     pixels=np.full((8,4),base,dtype=np.uint8)
-                    pixels[top:bottom,left:right]=3
+                    pixels[top:bottom,left:right]=glass
                     # One scanline of trim under the glass where a sill falls inside the tile.
                     if bottom<8:
-                        pixels[bottom,left:right]=1 if base==2 else 2
+                        pixels[bottom,left:right]=1
                     charset[code*8:code*8+8]=bytes(np.sum(pixels*np.array([64,16,4,1]),axis=1).astype(np.uint8))
             lookup.extend(row+row)
     t['paneglyphs']=bytes(lookup)
     t['xshape']=bytes(0 if a>=b else 1+horiz.index((a,b)) for a in range(5) for b in range(5))
-    t['leftinset']=bytes([0,2,1,2,1,2]);t['rightinset']=bytes([0,6,6,5,7,6])
+    t['leftinset']=bytes([0,2,1,2,1,2,1]);t['rightinset']=bytes([0,6,6,5,7,6,7])
     # Floor spacing is four world units. Top and bottom project onto the same wall
     # plane as the jambs. Charge only for three vertical coverage samples per cell.
     depths=[2,3,4,5,6,7,8,9,10,12,14,16,19,22,26,31,37,45,54,66,82]

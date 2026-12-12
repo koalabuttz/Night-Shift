@@ -11,6 +11,16 @@ def make():
             elif (x in (1,2,14) and 3<y<12): g[y,x]=[2,1,5][y//3%3]
             elif 5<=x<=10 and 4<=y<=10 and y!=8: g[y,x]=[1,2,3,4,5][(x//2+y//3)%5]
             elif y in (1,14) and 4<=x<=10: g[y,x]=[2,3,1][x//2%3]
+    # Two shopfronts share the first block on the left. The green shop opposite
+    # has a three-bay frontage and is recessed half a grid cell from the street.
+    g[4:6,9:11]=1
+    g[6:8,9:11]=2
+    g[9:11,9:11]=5
+    g[4,14]=2
+    g[5:8,14]=0
+    g[5:8,15]=6
+    g[8:10,14]=1
+    g[10:12,14]=2
     T['city']=blob(g.flat)
     H=[0,11,17,23,8,14]
     T['heights']=blob(H)
