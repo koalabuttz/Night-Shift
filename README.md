@@ -1,7 +1,7 @@
-# Night Shift · Forge
+# Night Shift · Forge Lean
 
-**Build 19 · forge**  
-Search for faster road drawing plans and freeze the speed winner.
+**Build 20 · forge-lean**  
+Select the compact road plan as a second build.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).
@@ -20,8 +20,6 @@ make check
 This builds `dist/night-shift.d64` and `dist/night-shift.prg` and compares their
 SHA-256 hashes with [release.json](release.json). Use `make` for local changes.
 On a C64, mount the disk in drive 8 and enter `LOAD"*",8,1` followed by `RUN`.
-
-Run `make web` to build and verify the offline player in `dist/night-shift.html`.
 
 ## Experiments
 

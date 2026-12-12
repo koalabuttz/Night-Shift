@@ -1,9 +1,8 @@
 {
-  "id": "forge",
-  "name": "Forge",
+  "id": "forge-lean",
+  "name": "Forge Lean",
   "sha256": {
-    "d64": "623f1c9bc384c09164bb38fca62784c2bc53d054b9789943e0053f5d0ab71f18",
-    "prg": "e11ecaa5dc639e8eb6c3b55c0a8444330edcbb27acbad3b0f4362b6e4559ba54",
-    "html": "95da9dba4860b387755be7ba453791f812741f95c72932b9e882d89d66506de3"
+    "d64": "e0efa1157bd092e907c9df2b56547117bd035a0a60d9d1125f58147c0dc8e616",
+    "prg": "2fd928ccf1d93c3f99080d8b776980c6f09e951f0dabed6185468aa91c808ad6"
   }
 }

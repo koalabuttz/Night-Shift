@@ -1,11 +1,11 @@
 {
   "backend": "thread",
-  "budget": 208,
+  "budget": 160,
   "order": "popular",
   "packing": "page",
-  "peak": 1,
-  "penalty": 3,
+  "peak": 0,
+  "penalty": 0,
   "project": "inline",
   "run": 16,
-  "scope": "subset"
+  "scope": "exact"
 }
