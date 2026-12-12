@@ -1,0 +1,20 @@
+{
+  "detail": "navyedge",
+  "epoch": 5,
+  "id": "dc223caa2baa52f6",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "ids",
+    "budget": 240,
+    "order": "address",
+    "packing": "pair",
+    "peak": 1,
+    "penalty": 12,
+    "project": "inline",
+    "run": 12,
+    "scope": "legal"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

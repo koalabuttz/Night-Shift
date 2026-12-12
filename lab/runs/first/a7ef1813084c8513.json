@@ -1,0 +1,22 @@
+{
+  "detail": 112,
+  "epoch": 1,
+  "id": "a7ef1813084c8513",
+  "origin": "mutation",
+  "parents": [
+    "6914fa12d5a39925"
+  ],
+  "plan": {
+    "backend": "thread",
+    "budget": 112,
+    "order": "popular",
+    "packing": "page",
+    "peak": 1,
+    "penalty": 3,
+    "project": "axial",
+    "run": 16,
+    "scope": "subset"
+  },
+  "reason": "incompatible",
+  "status": "reject"
+}

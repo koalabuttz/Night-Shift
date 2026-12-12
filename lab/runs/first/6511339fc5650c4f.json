@@ -1,0 +1,23 @@
+{
+  "detail": "furnkind",
+  "epoch": 3,
+  "id": "6511339fc5650c4f",
+  "origin": "crossover",
+  "parents": [
+    "6914fa12d5a39925",
+    "9175b6c81a78f313"
+  ],
+  "plan": {
+    "backend": "thread",
+    "budget": 160,
+    "order": "address",
+    "packing": "pair",
+    "peak": 0,
+    "penalty": 0,
+    "project": "inline",
+    "run": 4,
+    "scope": "exact"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

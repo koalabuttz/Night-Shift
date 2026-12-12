@@ -1,0 +1,29 @@
+{
+  "binary": "eecb3591bf720b4e650d39094a62196075eafbd58c2e812434d4663aa401be02",
+  "detail": 107,
+  "epoch": 0,
+  "free": 107,
+  "id": "4e7e3f3875c247d0",
+  "mean_calls": 21.5541,
+  "origin": "seed",
+  "packed": 38866,
+  "parents": [],
+  "peak_calls": 61,
+  "plan": {
+    "backend": "thread",
+    "budget": 224,
+    "order": "address",
+    "packing": "pair",
+    "peak": 1,
+    "penalty": 1,
+    "project": "inline",
+    "run": 16,
+    "scope": "legal"
+  },
+  "programs": 224,
+  "reason": "ram",
+  "states": 768,
+  "status": "reject",
+  "stream_bytes": 2128,
+  "views": 505856
+}

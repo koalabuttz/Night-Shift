@@ -1,0 +1,20 @@
+{
+  "detail": "glidecurbcut",
+  "epoch": 5,
+  "id": "2cb323e4c1e7aa9d",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "thread",
+    "budget": 240,
+    "order": "size",
+    "packing": "pair",
+    "peak": 8,
+    "penalty": 1,
+    "project": "inline",
+    "run": 4,
+    "scope": "legal"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

@@ -5,7 +5,7 @@ import json,subprocess,wave,math
 import numpy as np
 from PIL import Image
 import tempfile
-out=Path('Night-Shift-Glide.mp4')
+out=Path('Night-Shift-Forge.mp4')
 regs=np.array(json.loads(Path('proof/audio.json').read_text()))
 rate=48000;per=rate//25
 rng=np.random.default_rng(1982)

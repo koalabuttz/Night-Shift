@@ -1,0 +1,22 @@
+{
+  "detail": "roadcolor",
+  "epoch": 4,
+  "id": "0aff5ec43c7a1d0c",
+  "origin": "mutation",
+  "parents": [
+    "782e3384e3b22ec6"
+  ],
+  "plan": {
+    "backend": "thread",
+    "budget": 240,
+    "order": "address",
+    "packing": "pair",
+    "peak": 1,
+    "penalty": 1,
+    "project": "inline",
+    "run": 12,
+    "scope": "legal"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

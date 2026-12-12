@@ -1,0 +1,20 @@
+{
+  "detail": "glidebot",
+  "epoch": 3,
+  "id": "69fdcd4cbf4d1b19",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "ids",
+    "budget": 160,
+    "order": "size",
+    "packing": "page",
+    "peak": 0,
+    "penalty": 0,
+    "project": "axial",
+    "run": 12,
+    "scope": "exact"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

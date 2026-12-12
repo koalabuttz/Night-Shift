@@ -1,0 +1,20 @@
+{
+  "detail": "glidebandkey",
+  "epoch": 4,
+  "id": "db15e34fed443319",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "ids",
+    "budget": 160,
+    "order": "size",
+    "packing": "page",
+    "peak": 0,
+    "penalty": 0,
+    "project": "inline",
+    "run": 12,
+    "scope": "exact"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

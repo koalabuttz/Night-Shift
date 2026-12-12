@@ -82,7 +82,13 @@ wallcode+=['wrow25: lda wallbands,y','rts','wlow: .byte '+','.join('<wrow'+str(i
 src=src.replace('@wallrows','\n'.join(wallcode))
 D.update(wetphase=0xde,laneshine=0xdf,signpos=0xe0,signcount=0xe1,signbase=0xe2)
 import streetc,roads
-src=roads.emit(T,D,src)
+import weave
+# Keep the same visibility proof as the reference. Preserve the required
+# marks per sector before the old size-limited merging step discards them.
+groups=roads.ordered_sets(T)
+src=roads.emit(T,D,src,groups=groups)
+world=weave.world(T,roads,groups)
+del groups
 T.pop('pointlist')
 T.pop('pointoffs')
 src=streetc.visibility(T,D,src)
@@ -118,78 +124,96 @@ import coast
 src=coast.apply(src,T,D,pointers)
 import glide
 src=glide.apply(src,T,D,pointers)
-_,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
-code_end=trial['mainend']
-print('Simulation end',hex(trial['driveend']))
-assert trial['driveend']<=0xdc00
-print('Ledger end',hex(trial['bookend']))
-print("native code ends",hex(code_end))
-print('Archive end',hex(trial['archiveend']))
-assert trial["bookend"]<=0x6000 and code_end<0x4000 and trial['archiveend']<=0x1000
-# Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
-regions=[[0x6800,0xd000],[trial["upperend"],0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000]]
-loc={'courier':0x5200,'smallpeds':0x6500,'smallprops':0x6700,'closepeds':0x5800,'glyphs':0x4800,'nearcars':0x6000}
-# Put hot, page-sized tables first. A 6510 indexed read that crosses
-# a page costs an extra cycle. Leave each alignment gap available to
-# smaller assets instead of giving it up permanently.
-def alignment(k):
-    if k in ('rotprod','wallcache','city','absXX','absYY','gainclass','panecolors',
-             'pow2','groundrise','joints','basis','minscale','mix','stripeimage'):
-        return 256
-    if k in ('panos','fisheye','ypix','loggap','xlimit') or k.startswith('skycolor'):
-        return 128
-    if k in ('paneglyphs','rimStroke','wallbands'):return 16
-    return 1
-assets=sorted((k for k in T if k not in loc),key=lambda k:(-alignment(k),-len(T[k])))
-for k in assets:
-    a=alignment(k)
-    for pair in regions:
-        adr=(pair[0]+a-1)//a*a
-        if adr+len(T[k])<=pair[1]:
-            if pair[0]<adr:regions.append([pair[0],adr])
-            loc[k]=adr;pair[0]=adr+len(T[k]);break
-    else:raise ValueError(('cannot place',k,len(T[k]),regions))
-for key,(main,offs,shift) in pointers.items():T[key]=blob((loc[main]+x)>>shift for x in offs)
-for k in T:
-    src+=f'\n.org ${loc[k]:04x}\n{k}: .asset {k}\n'
-# Pack reuse flags after precalc has finished with the raw direction table.
-# The renderer steps by one or two angle units between adjacent columns.
-def wall_query(a):
-    return (a//16, T['absXX'][a], T['absYY'][a])
-lens = T['rayoff']
-deltas = [(b-a)%256 for a,b in zip(lens, lens[1:])]
-assert len(lens)==40 and set(deltas)<={1,2} and max(T['absXX'])<16
-def flagged(a):
-    v=T['absXX'][a]
-    for step,mask in [(1,128),(2,64)]:
-        if wall_query(a) == wall_query((a-step)%256):
-            v |= mask
-    return v
-T['absXX'] = bytes(flagged(a) for a in range(256))
-T['reuse_mask']=bytes([0]+[128 if d==1 else 64 for d in deltas])
-(ROOT/'.build/compiled.asm').write_text(src)
-mem,sy,end=assemble(src,T,D)
-sweep.validate(sy,T)
-coast.validate(sy,T,mem)
-glide.validate(sy,mem)
-print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
-layout = {
-    'code': {'address': 0x1000, 'bytes': code_end-0x1000},
-    'upper_code': {'address':sy['uppercode'],'bytes':sy['upperend']-sy['uppercode']},
-    'assets': {k: {'address': loc[k], 'bytes': len(T[k])} for k in sorted(T, key=loc.get)},
-    'unused_in_packing_regions': [{'address': a, 'bytes': b-a} for a,b in regions if a<b],
-}
-(ROOT/'.build/layout.json').write_text(json.dumps(layout,indent=2))
-# LZ stream is decoded backwards by a BASIC-compatible self-extractor.
-from pack import compress
-packed=compress(bytes(mem[0x0a00:end]))
-print("Packed length",len(packed))
-loader=(ROOT/'loader.asm').read_text()
-boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))
-assert be<=0x900 and len(packed)+0x900<0xa000
-prg=b'\x01\x08'+bytes(boot[0x801:0x900])+packed
-image=write_disk(prg);assert extract(image)==prg
-(ROOT.parent/'output/game/night-shift-v5.d64').write_bytes(image)
-(ROOT/'.build/extracted.prg').write_bytes(extract(image));(ROOT/'.build/symbols.json').write_text(json.dumps(sy))
-(ROOT/'.build/image.bin').write_bytes(mem[0x1000:end])
-print('D64',len(image),'PRG',len(prg),'end of packed data',hex(0x900+len(packed)))
+
+def link(proposal=None,output=None):
+    return assemble_game(T.copy(),D.copy(),pointers.copy(),src,proposal,output)
+
+def assemble_game(T,D,pointers,src,proposal,output):
+    stats={}
+    if proposal is not None:
+        src,stats=weave.lower(src,T,D,pointers,world,proposal)
+    _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
+    code_end=trial['mainend']
+    print('Simulation end',hex(trial['driveend']))
+    assert trial['driveend']<=0xdc00
+    print('Ledger end',hex(trial['bookend']))
+    print("native code ends",hex(code_end))
+    print('Archive end',hex(trial['archiveend']))
+    if not (trial['bookend']<=0x6000 and code_end<0x4000 and trial['archiveend']<=0x1000):
+        raise weave.Reject('code',code_end)
+    # Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
+    regions=[[0x6800,0xd000],[trial["upperend"],0xffe0],[code_end,0x4000],[trial['archiveend'],0x1000],[trial["bookend"],0x6000]]
+    loc={'courier':0x5200,'smallpeds':0x6500,'smallprops':0x6700,'closepeds':0x5800,'glyphs':0x4800,'nearcars':0x6000}
+    # Put hot, page-sized tables first. A 6510 indexed read that crosses
+    # a page costs an extra cycle. Leave each alignment gap available to
+    # smaller assets instead of giving it up permanently.
+    def alignment(k):
+        if k in ('pageDispatch','rotprod','wallcache','city','absXX','absYY','gainclass','panecolors',
+                 'pow2','groundrise','joints','basis','minscale','mix','stripeimage'):
+            return 256
+        if k in ('panos','fisheye','ypix','loggap','xlimit') or k.startswith('skycolor'):
+            return 128
+        if k in ('paneglyphs','rimStroke','wallbands'):return 16
+        return 1
+    assets=sorted((k for k in T if k not in loc),key=lambda k:(-alignment(k),-len(T[k])))
+    for k in assets:
+        a=alignment(k)
+        for pair in regions:
+            adr=(pair[0]+a-1)//a*a
+            if adr+len(T[k])<=pair[1]:
+                if pair[0]<adr:regions.append([pair[0],adr])
+                loc[k]=adr;pair[0]=adr+len(T[k]);break
+        else:raise weave.Reject('placement',k)
+    for key,(main,offs,shift) in pointers.items():T[key]=blob((loc[main]+x)>>shift for x in offs)
+    for k in T:
+        src+=f'\n.org ${loc[k]:04x}\n{k}: .asset {k}\n'
+    # Pack reuse flags after precalc has finished with the raw direction table.
+    # The renderer steps by one or two angle units between adjacent columns.
+    def wall_query(a):
+        return (a//16, T['absXX'][a], T['absYY'][a])
+    lens = T['rayoff']
+    deltas = [(b-a)%256 for a,b in zip(lens, lens[1:])]
+    assert len(lens)==40 and set(deltas)<={1,2} and max(T['absXX'])<16
+    def flagged(a):
+        v=T['absXX'][a]
+        for step,mask in [(1,128),(2,64)]:
+            if wall_query(a) == wall_query((a-step)%256):
+                v |= mask
+        return v
+    T['absXX'] = bytes(flagged(a) for a in range(256))
+    T['reuse_mask']=bytes([0]+[128 if d==1 else 64 for d in deltas])
+    if output: (output/'.build/compiled.asm').write_text(src)
+    mem,sy,end=assemble(src,T,D)
+    sweep.validate(sy,T)
+    coast.validate(sy,T,mem)
+    glide.validate(sy,mem)
+    print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
+    layout = {
+        'code': {'address': 0x1000, 'bytes': code_end-0x1000},
+        'upper_code': {'address':sy['uppercode'],'bytes':sy['upperend']-sy['uppercode']},
+        'assets': {k: {'address': loc[k], 'bytes': len(T[k])} for k in sorted(T, key=loc.get)},
+        'unused_in_packing_regions': [{'address': a, 'bytes': b-a} for a,b in regions if a<b],
+    }
+    if output: (output/'.build/layout.json').write_text(json.dumps(layout,indent=2))
+    # LZ stream is decoded backwards by a BASIC-compatible self-extractor.
+    from pack import compress
+    packed=compress(bytes(mem[0x0a00:end]))
+    print("Packed length",len(packed))
+    loader=(ROOT/'loader.asm').read_text()
+    boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))
+    assert be<=0x900
+    if len(packed)+0x900>=0xa000: raise weave.Reject('packed',len(packed)+257)
+    prg=b'\x01\x08'+bytes(boot[0x801:0x900])+packed
+    if not output:return prg,sy,layout,stats
+    ROOT_OUT=output
+    image=write_disk(prg);assert extract(image)==prg
+    (ROOT_OUT.parent/'output/game/night-shift-v5.d64').write_bytes(image)
+    (ROOT_OUT/'.build/extracted.prg').write_bytes(extract(image));(ROOT_OUT/'.build/symbols.json').write_text(json.dumps(sy))
+    (ROOT_OUT/'.build/image.bin').write_bytes(mem[0x1000:end])
+    print('D64',len(image),'PRG',len(prg),'end of packed data',hex(0x900+len(packed)))
+
+    return prg,sy,layout,stats
+
+if __name__=='__main__':
+    plan=ROOT/'selected.json'
+    link(json.loads(plan.read_text()) if plan.is_file() else None,ROOT)

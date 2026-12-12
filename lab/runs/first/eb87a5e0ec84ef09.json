@@ -1,0 +1,20 @@
+{
+  "detail": "charhi",
+  "epoch": 1,
+  "id": "eb87a5e0ec84ef09",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "ids",
+    "budget": 224,
+    "order": "popular",
+    "packing": "page",
+    "peak": 3,
+    "penalty": 12,
+    "project": "call",
+    "run": 12,
+    "scope": "subset"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

@@ -1,0 +1,20 @@
+{
+  "detail": "tilts",
+  "epoch": 1,
+  "id": "91b9e4df1e6b2f91",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "mask",
+    "budget": 240,
+    "order": "size",
+    "packing": "pair",
+    "peak": 1,
+    "penalty": 1,
+    "project": "inline",
+    "run": 12,
+    "scope": "legal"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

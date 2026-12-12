@@ -1,0 +1,4 @@
+[
+ {"backend":"thread","budget":208,"scope":"subset","run":16,"penalty":3,"peak":1,"packing":"page","project":"inline","order":"popular"},
+ {"backend":"thread","budget":224,"scope":"legal","run":18,"penalty":1,"peak":3,"packing":"pair","project":"inline","order":"popular"}
+]

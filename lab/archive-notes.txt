@@ -1,80 +1,95 @@
-# Night Shift · Glide
+# Night Shift · Forge
 
-[Play offline](Night-Shift-Glide.html) · [Watch Coast and Glide together](Night-Shift-Glide-Compare.mp4) · [Load the disk](Night-Shift-Glide.d64) · [Run the PRG](Night-Shift-Glide.prg)
+[Explore the experiment](Night-Shift-Forge-Explorer.html) · [Play offline](Night-Shift-Forge.html) · [Watch the simulated taxi run](Night-Shift-Forge-Compare.mp4) · [Fast disk](Night-Shift-Forge.d64) · [Lean disk](Night-Shift-Forge-Lean.d64)
 
-Open **Wall profiles** below the screen and start the taxi demo. Watch the mint bars spread along the buildings as the cab gets moving. Gold marks a profile the C64 just saved. Grey means the ordinary renderer handled that column. Turn across the street and the mint bars disappear. Tap a driving control to take over.
+The C64 knows which way you’re looking. How little code does it need to decide which road stripes to draw?
 
-The offline viewer runs the disk program in a JavaScript CPU host. It can draw at 25 Hz when the device keeps up. Its extra bars observe the instructions that ran in each column. The side-by-side video uses a separate CPU timing simulation. Both games receive the same input, and each holds its last completed frame. Their cars can occupy slightly different positions at the same time.
+Open the explorer and scroll to **Read the street program**. At cell 76, heading 337.5°, Glide tries 40 markings. Forge tries 20. Several surviving IDs run along one street in steps of two. Two bytes tell the CPU where to start and how far to jump into an unrolled routine. It can follow that street without decoding a bit for every marking along the parallel road. Turn the camera one step and the program changes.
 
-## What survived the experiment
+Forge searches for ways to turn a fixed city into native drawing routines. The compiler runs on a modern computer. The player can turn around, walk away, drive somewhere else or make the patrol give chase. Each game runs its own world, camera, lighting, projection, clipping and drawing on the 6510. There is no model, frame tape or host-side visibility service in either disk image.
 
-At a fixed distance from a long building, the shop windows move across the screen as you drive. The height of the curb at the left edge can stay exactly the same. We tried keeping that part of the calculation across frames. On the taxi run, **the wall cache saved 402 cycles per full redraw**. All changes together saved 1,526 cycles, about 1.15%. At the larger CPU budget, Glide completed one extra full redraw in 12.56 seconds.
+## What to keep
 
-This is a narrow form of temporal reuse. The C64 still determines the visible surface of every column from the current camera. It never shifts old screen pixels or guesses which wall is in front. It can reuse a vertical cross-section while the horizontal sample moves to a new piece of the building. Fresh windows, light, signs, the bridge and moving sprites keep their normal drawing order.
+**Use Lean as the starting point for the next experiment.** It emerged from a round-four mutation and freed memory while retaining most of the speed improvement. The fastest build is included as the performance target. It spends 520 more bytes of working memory than Lean for about 192 additional cycles saved on an average southern view.
 
-### The rule
+| Southern quay, 96 forced redraws | Glide | Forge | Lean |
+| --- | ---: | ---: | ---: |
+| Mean road cycles | 18,473 | 17,116 | 17,309 |
+| Mean full cycles | 147,366 | 146,062 | 146,253 |
+| 95th percentile full cycles | 173,214 | 171,688 | 171,901 |
+| Maximum observed full cycles | 178,313 | 176,674 | 176,948 |
+| Mean total reduction | — | 0.88% | 0.75% |
+| Views faster than Glide | — | 96 | 96 |
+| Linked gaps, bytes | 690 | 279 | 799 |
+| Loaded PRG file size, bytes | 38,371 | 38,701 | 38,257 |
 
-The [compiler pass](joy/block/glide.py) runs after Coast. See the [emitted assembly](joy/block/.build/compiled.asm) for the exact instructions. The **play** tree is Coast. The **joy** tree is Glide.
+The [fast plan](runs/first/winner.json) was one of two supplied proposals. It led all six rounds. The [lean plan](runs/lean/winner.json) came from mutating that plan to keep the same road tests as Glide. Applying Glide’s original RAM and file limits to the training log left 24 eligible candidates. Lean ranked first among them. That second comparison was exploratory. The southern route was already known from the fast run. Neither ranking used southern timings.
 
-1. The normal renderer first exploits any identical scale in the previous column. Glide tests the remaining interior wall samples when facing a cardinal direction. The wall must run parallel to that direction, at a perpendicular distance of one to eight world units.
-2. For these orientations both axes select the same normalized projection row. A column index, distance, material and camera height identify the projected shape. Glide requires a matching plane and material in the adjacent column of the current view, with its base visible. This reconstructs the slope inputs and excludes clipped cases that could depend on an earlier wall.
-3. A hit restores 13 bytes including the roof, curb, wall base, band selector and state used by the next column. The two tag bytes and 13 result bytes occupy 600 bytes for 40 columns. The entries can survive a turn or a stop. A miss runs the ordinary projection. For that column alone the code temporarily changes the instruction at the return point to a branch into the capture routine. That routine restores the instruction before drawing continues.
+RAM figures sum gaps in the linker's placement regions. The biggest single free stretch in Forge is 128 bytes. Lean has 325 bytes in its largest gap. PRG size counts the file header and loader. There are [separate](proof/holdout.csv) [measurements](proof/lean/holdout.csv) for both builds. The full cycles include all normal work from one main-loop entry to the next, with no interrupt injected during a sample.
 
-### Where the cycles went
+The fast build saved **0.94%** over [100 comparable taxi redraws](proof/fixed-drive.txt). At 19,700 CPU cycles per simulated 50 Hz interrupt, it finished 90 street draws during 12.56 seconds, up from 89. The [cadence log](proof/cadence.txt) also covers a tighter budget. Timing is a CPU simulation. VIC-II bus contention, display timing, real SID sound and physical C64 play remain untested. The larger wall geometry stage averaged 34 cycles more in the separate [128-view test](proof/release.txt). Road work accounts for this win. The geometry bottleneck remains.
 
-The first version cached interiors at all distances. Its writes consumed the savings. A second version shared the ground between different façades and recomputed the roof when necessary. That extra work also failed to pay. Restricting admission to one map cell kept short-lived, distant surfaces from replacing useful nearby ones.
+## Run a first search
 
-| Iteration | Mean CPU cycles per full taxi redraw |
-| --- | ---: |
-| Coast | 132,406 |
-| All eligible distances | 132,410 |
-| Separate ground and roof reuse | 132,419 |
-| Nearby walls only | 132,234 |
-| Revised dispatch and pavement | 131,415 |
-| Second vehicle pose and faster decompression | 131,204 |
-| Glide with one-shot capture and simpler curb selection | 130,880 |
+Use Python 3.12 with assertions enabled and Node.js 24. The measured Python package versions are pinned. Unpack the entire folder, including the two block/.build directories. Installation may require network access. The search runs offline.
 
-The [development log](proof/iterations.csv) preserves the same 106 samples for each iteration, including six stationary updates omitted from these means. Code placement also changes between builds. The separate switch-off experiment below measures the wall cache with the binary layout held constant.
+```sh
+python3 -m pip install -r requirements-measured.txt
+python3 run_search.py --rounds 2 --size 8 --jobs 4 --propose proposals.json --out runs/demo
+python3 brief.py runs/demo > feedback.json
+python3 qualify.py runs/demo candidates/demo
+```
 
-Glide skips rain tiles that paving would cover, retains the colour writes needed under that paving and selects a flush curb before fetching a hidden wall edge. Sign handling now follows the drawing code directly. Two existing vehicle sprite banks per slot retain their previous pose tags. A return to either pose can skip decompression, while occlusion and colour are evaluated again.
+The first command installs dependencies. The search compiles real programs, measures the ones that fit and saves a ranked result in runs/demo. The third command produces a training-only brief for a person or model. The last command rebuilds the winner inside a fresh folder, checks the binary hash, runs the two CPU implementations and exercises the extended image suite. See candidates/demo/proof/decision.json for the outcome and the last stage reached. A complete pass requires lower mean cycles and no increase in the observed maximum on each route. Inspect individual regressions too. The disk will be at candidates/demo/candidate/output/game/night-shift-v5.d64. A failed trial leaves its evidence there. Existing releases stay intact.
 
-The packed PRG grew from 38,080 to 38,371 bytes. The [linker map](joy/block/.build/layout.json) has 690 bytes left across discontinuous allocation gaps. The largest is 179 bytes. The cache is a real trade for future art and gameplay code.
+For a fresh reproduction of the published run, use the following commands. The last line applies tighter limits to the existing training scores and writes a new selection for qualification.
 
-## What was measured
+```sh
+python3 run_search.py --seed 6510 --rounds 6 --size 18 --jobs 4 --propose proposals.json --out runs/replay
+diff -qr runs/first runs/replay
+python3 choose.py runs/replay runs/compact --reserve 690 --packed 38371
+```
 
-[Matched motion tests](motion.py) run each sample three times using py65. In the middle run a four-cycle BIT replaces the call that enables the wall cache. All branches then keep their original projection targets. This preserves the asset and code addresses and incurs four cycles of overhead for the switch. The [per-frame data](proof/motion.csv) include RGB hashes, hit and fill counts and the exact times. These counts exclude interrupts and VIC-II bus stalls.
+- Resume with the same command after an interruption. Raising the round count extends a campaign. Each completed candidate is checkpointed by a digest of its normalized plan. Changing the source signature, input proposals, seed, population size, disabled families, memory constraints or training path requires a new campaign folder. Worker count is independent of the search order. Use a fresh directory after changing dependencies or any untracked build inputs.
+- Try a different mechanism with `--ban thread`, or specify several families with repeated `--ban`. The default RAM reserve is 128 bytes and the outer PRG cap is 38,912 bytes. The native linker and loader can reject a program earlier.
+- Use `python3 freeze.py runs/replay candidates/preview` for a build alone, then `python3 validate.py candidates/preview --out proof/preview` to inspect the CPU comparison and dispatch traces. Use new destination names. The full qualification command also includes the extended street sweep.
+- [The explorer](Night-Shift-Forge-Explorer.html) is a self-contained snapshot of the published experiment. Its JSON export gives you a plan that works directly with `--propose`. Its **Wall profiles** counterpart in the playable viewer is an earlier tool that monitors the existing wall cache. The viewer can draw at 25 Hz if the device keeps up. The comparison video shows a CPU-budgeted timeline and uses a synthesized soundtrack.
 
-| Workload | Coast | Glide with profiles off | Glide | Saved by profiles |
-| --- | ---: | ---: | ---: | ---: |
-| Eight straight traversals, 176 full draws | 130,476 | 129,452 | 128,943 | 509 cycles |
-| Taxi, 100 full draws | 132,406 | 131,282 | 130,880 | 402 cycles |
-| Taxi, 68 cardinal views | 129,367 | 128,189 | 127,580 | 608 cycles |
-| Taxi, 32 off-axis views | 138,864 | 137,855 | 137,891 | −36 cycles |
+## Give a model a useful job
 
-The straight tests use injected positions, spaced three units apart. The [fixed taxi replay](drivecheck.py) samples actual game physics every four simulation ticks. It had 609 profile hits and 179 fills. Glide beat Coast on 96 of the 100 full redraws. At tick 192 the camera filled 23 entries with zero hits. That frame cost 3,873 more cycles. The [largest full draw on this replay](proof/fixed-drive.txt) still fell from 172,656 to 171,531 cycles.
+Start with [the feedback packet](proof/feedback.json). It records the allowed choices, training frontier, examples of failure and the plans already tried. Ask for a small JSON array of new plans that test a specific hypothesis. Save the array locally and use it with `--propose` in a new run. A single object works too. The loader accepts exactly the nine typed fields in [these examples](proposals.json). It never evaluates code from a proposal. No credentials, API subscription or background model calls are needed.
 
-Across [128 independent camera probes](proof/poses.csv), the mean full loop fell from 126,754 to 125,610 cycles. Eleven views got slower. The [stage breakdown](proof/columns.csv) shows that projection itself got more expensive on these discontinuous views. The other savings offset that cost overall. The taxi tape helped choose the cache policy, so its benefit may differ on another route.
+| Choice | What changes |
+| --- | --- |
+| backend | Bit masks, raw ID lists, a span interpreter or jumps into native instruction chains |
+| scope | Keep Glide's set, allow safe removals, or allow any compiler-approved extra tests |
+| budget | Number of programs shared by 768 location and heading states |
+| penalty / peak | Weight fragmented runs and the more expensive side of a proposed merge |
+| run | Maximum length of a threaded span |
+| packing / order | Dispatch via pointers or aligned pages, then order programs by address, size or popularity |
+| project | Call the original projection, inline the common case or specialize four cardinal directions |
 
-### What that means in motion
+The [compiler](joy/block/weave.py) defines these choices. The search can combine them and repair bad combinations. Inventing a fundamentally different encoding still calls for a new lowering pass. For example, a proposal to share identical endings across programs would need a cost model, an encoder, a decoder and tests. Compare it with the existing families at a fixed RAM allowance. Record which piece the model suggested, which edits a person made and which claims the measurements support. This run measures programs. It cannot establish how much time AI saved.
 
-The [interrupt simulation](timing_irq.py) runs the [same 424 ticks](tour.json) from seed $9358 on both builds. Physics runs at 25 ticks per second with 50 interrupts per second. The [cadence report](proof/cadence.txt) counts completed full street draws for ticks 31 through 344. It excludes updates that keep the whole street and refresh actors.
+## Inside the search
 
-| Synthetic CPU budget per interrupt | Coast | Glide |
-| --- | ---: | ---: |
-| 19,700 cycles | 88 draws · 7.01 Hz | 89 draws · 7.09 Hz |
-| 17,200 cycles | 76 draws · 6.05 Hz | 77 draws · 6.13 Hz |
+1. The existing city compiler enumerates 505,856 camera states. For each region and sector it keeps required IDs and a larger set of legal IDs. Forge reuses this analysis. The search scores only [48 northern samples](forge/routes.py). Geometry for the whole neighborhood is known at compile time. The southern route tests different cameras within that same city.
+2. A constrained merge pools states only when the union of required IDs fits inside the intersection of legal IDs. Each result preserves ascending paint order. A shortest-path pass partitions surviving sequences into spans with strides of one or two. The chosen decoder and projection routine go through the real assembler, memory placement and PRG packer. See [the emitted assembly](joy/block/.build/compiled.asm).
+3. The [CPU worker](forge/worker.js) compares 320 × 200 RGBA output, all 40 depth columns, camera values and selected gameplay state with Glide. A visual failure records the pose, first differing pixel, expected and actual colors, and total mismatched pixels. A [deliberate ink defect](proof/negative.json) tripped the check on frame zero. [Controls](proof/controls.txt) also cover 1,500 randomized encoding round trips and invalid input.
+4. [The search](forge/evolve.py) keeps a frontier in mean cycles, maximum cycles and free bytes. Its scalar score is mean + 0.15 × p95 + 0.08 × maximum + 0.08 × largest positive per-view regression. Lower wins. Selection retains family representatives, mixes parents, mutates them, samples fresh plans and retries smaller variants of failed layouts. Six rounds produced [108 records](runs/first/summary.json). Of those, 72 passed, 24 failed placement, eight lacked a compatible merge and four fell below the RAM reserve.
+5. After selection, the [validator](validate.py) boots the game again in py65 and compares the hashes and cycles against the JavaScript CPU. The implementations share opcode timing data. Every one of the 2,000 cell and heading entries is executed with a stub paint call to inspect its exact ID trace. The [extended sweep](streets.js) runs the real paint calls, with sprite data, color, depth, turns, camera holds and re-entry checked across 18,204 frame pairs per build. These are sampled checks. They do not prove correctness for every possible state.
 
-These are CPU simulations. Actual video timing, display contention, tearing and joystick feel on a physical C64 remain unmeasured. The [simulated clip](Night-Shift-Glide.gif) follows the larger budget. The [25 Hz tour](Night-Shift-Glide.mp4) is a host preview with synthetic sound. The comparison uses that sound mix.
+## A rejected visual idea
 
-### Checks
+The [skyline study](skyline.py) varies five material heights on a separate experimental track. The total remains fixed and the buildings retain their height ordering. It patches a running copy of Forge. Of 51 layouts including the original, 19 stayed within a 1% mean and 4% per-view changed-pixel budget on the training route.
 
-- [18,204 paired renders](proof/streets.txt) matched the previous game in final RGBA, visible character shapes, colours, depth and active sprite data. The added 4,140 translation, reversal and re-entry cases include 22,209 hits, 5,453 fills and 276 off-axis views with zero profile activity.
-- [Two CPU implementations](proof/parity.txt) matched 40 RGB snapshots, game state and the final save. [Interrupted traffic](proof/coherence.txt) stayed consistent across the taxi replay. [Shopfront probes](proof/shops.txt) cover both returns.
-- The [browser test](proof/demo.txt) checks the walking start, demo takeover and slower display option. The [monitor test](profiletest.py) checks the displayed marks against the native hit count. The timing CSV files use H for a hit, F for a fill and a dot for other columns.
+The chosen layout saved 322 training cycles per frame. On the quay it spent 83 more cycles per frame and changed 1.64% of pixels on average, peaking at 4.79%. [Inspect the trial](proof/skyline.json) or use the explorer’s image slider. Changed-pixel counts measure difference. They say little about whether a player likes a picture or whether it shimmers in motion. Neither disk uses this change.
+
+For another round, keep the published routes for regression checks and set aside a new route before looking at the next winner. The biggest measured target is still wall geometry. The next experiment could vary which wall profiles share code and how the 40 columns are grouped, while requiring the same final windows, signs and curb lines.
 
 ## Play on a C64
 
-Use a writable copy of [the game disk](Night-Shift-Glide.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Glide.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
+Use a writable copy of [the game disk](Night-Shift-Forge.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Forge.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
 
 | Action | C64 | Offline player |
 | --- | --- | --- |
@@ -127,4 +142,4 @@ sh build-all.sh
 sh verify-all.sh
 ```
 
-The build checks the two disks, the PRG and the offline player against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the videos with ffmpeg. The comparison uses DejaVu Sans and DejaVu Sans Mono from /usr/share/fonts/truetype/dejavu. A default test run writes two temporary raw frame files for that comparison. The platform-independent game itself needs none of these build tools at runtime.
+The build checks the three disks, both PRGs and the offline player against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the videos with ffmpeg. The comparison uses DejaVu Sans and DejaVu Sans Mono from /usr/share/fonts/truetype/dejavu. A default test run writes two temporary raw frame files for that comparison. The platform-independent game itself needs none of these build tools at runtime.

@@ -1,0 +1,20 @@
+{
+  "detail": "beamshape",
+  "epoch": 2,
+  "id": "2cdb2b8dac6dc928",
+  "origin": "fresh",
+  "parents": [],
+  "plan": {
+    "backend": "ids",
+    "budget": 240,
+    "order": "address",
+    "packing": "pair",
+    "peak": 1,
+    "penalty": 1,
+    "project": "call",
+    "run": 12,
+    "scope": "subset"
+  },
+  "reason": "placement",
+  "status": "reject"
+}

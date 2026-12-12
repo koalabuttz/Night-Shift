@@ -7,7 +7,7 @@ with sync_playwright() as p:
     page=b.new_page(viewport={'width':390,'height':860},is_mobile=True,has_touch=True)
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
-    page.goto(Path('Night-Shift-Glide.html').resolve().as_uri())
+    page.goto(Path('Night-Shift-Forge.html').resolve().as_uri())
     page.tap('#reuse summary')
     page.tap('#demo')
     page.wait_for_function("city.profiles.filter(k=>k===1).length>=7",timeout=9000)

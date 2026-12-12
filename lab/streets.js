@@ -2,11 +2,13 @@
 // Compare the visible character bitmap and colour even if slots differ.
 const fs=require('fs'),assert=require('node:assert/strict')
 const pre=fs.readFileSync('runtime.js','utf8')
-const symbols=key=>require('./'+key+'/block/.build/symbols.json')
-const P=symbols('play'),S=symbols('joy')
+const symbols=key=>JSON.parse(fs.readFileSync(key+'/block/.build/symbols.json','utf8'))
+const testTree=process.argv[2]||'joy'
+const P=symbols('play'),S=symbols(testTree)
 const previous=pre.replace(/const S=.*?, C=/,'const S='+JSON.stringify(P)+', C=').replace(/atob\('[^']+'/,"atob('"+fs.readFileSync('play/block/.build/extracted.prg').toString('base64')+"'")
 const before=Function('module',previous+';return startCity')({})
-const after=require('./runtime').startCity
+const candidate=pre.replace(/const S=.*?, C=/,'const S='+JSON.stringify(S)+', C=').replace(/atob\('[^']+'/,"atob('"+fs.readFileSync(testTree+'/block/.build/extracted.prg').toString('base64')+"'")
+const after=Function('module',candidate+';return startCity')({})
 let a=before(),b=after()
 let seed=122630,changed=0,skipped=0,signs=0,people=0
 const rand=n=>Math.floor(((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*n)

@@ -1,7 +1,7 @@
-# Night Shift · Glide
+# Night Shift · Forge
 
-**Build 18 · glide**  
-Cache actor poses and shorten common rendering paths.
+**Build 19 · forge**  
+Search for faster road drawing plans and freeze the speed winner.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

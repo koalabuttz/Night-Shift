@@ -1,4 +1,9 @@
 import re,sys
+from functools import lru_cache
+@lru_cache(maxsize=32768)
+def expression(s):
+    return compile(re.sub(r'\$([0-9a-fA-F]+)',r'0x\1',s),'<trusted game asm>','eval')
+
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent/'.build'))
 from py65.devices.mpu6502 import MPU
@@ -9,7 +14,7 @@ def assemble(src,assets,defs):
     def val(s,soft=False):
         s=s.strip();lo=s.startswith('<');hi=s.startswith('>')
         if lo or hi:s=s[1:]
-        s=re.sub(r'\$([0-9a-fA-F]+)',r'0x\1',s)
+        s=expression(s)
         try:v=eval(s,{'__builtins__':{}},sym)
         except NameError:
             if soft:return 0x8000

@@ -149,8 +149,8 @@ def merge(rows, start, end, limit):
     return list(live.values())
 
 
-def emit(T,D,src,capacity=160):
-    groups=ordered_sets(T)
+def emit(T,D,src,capacity=160,groups=None):
+    if groups is None:groups=ordered_sets(T)
     rows=extract(groups)
     # Guardrail lamps are part of the rail pass now.
     omit=mask([j for j,v in enumerate(T["pstyle"]) if v==2])

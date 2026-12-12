@@ -1,5 +1,5 @@
 """Interrupt mainline code mid-instruction stream. No VIC or IEC emulation.
-Two CPU budgets per interrupt, comparing Glide and Coast."""
+Two CPU budgets per interrupt, comparing Forge and Glide."""
 from run import World
 from machine import Native
 import json,csv
@@ -54,7 +54,7 @@ def trial(arg):
     lengths=[end-begin for begin,end in zip(times,times[1:])]+[170]
     Path('proof/'+name+'-ms.json').write_text(json.dumps(times))
     Path(name+'-frames.rgb').write_bytes(b''.join(pic.convert('RGB').resize((320,200),Image.Resampling.NEAREST).tobytes() for pic in gif))
-    if name=='joy':gif[0].save('Night-Shift-Glide.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
+    if name=='joy':gif[0].save('Night-Shift-Forge.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
  return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),full=sum(1-r['cached'] for r in shots),moving_segment=sum(31<=r['tick']<345 for r in shots),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
 if __name__=='__main__':
  with ProcessPoolExecutor(3) as pool:
