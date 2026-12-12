@@ -89,49 +89,7 @@ def make():
     T['glyphs']=b''.join(chars[64:])
     # Sprite graphics are renders of original low-poly models. Coordinates x/y/z = right/forward/up.
     spritebanks=[];meta=[]
-    def car(angle,size,cop):
-        w,h=24,21; img=Image.new('P',(w,h)); d=ImageDraw.Draw(img);ca,sa=cos(angle),sin(angle)
-        def vv(p):
-            x,y,z=p
-            return (x*ca+y*sa,-x*sa+y*ca,z)
-        def proj(p):
-            x,y,z=vv(p);return (round(11.5+x*size),round(17.5-y*size*.35-z*size*1.5))
-        faces=[]
-        def face(pts,color):
-            faces.append((sum(vv(p)[1]-.28*p[2] for p in pts)/len(pts),pts,color))
-        def box(x1,x2,y1,y2,z1,z2,top,front,back,side):
-            def ring(z):return [(x1,y1,z),(x2,y1,z),(x2,y2,z),(x1,y2,z)]
-            p,q=ring(z1),ring(z2)
-            for i,color in enumerate([back,side,front,side]):face([p[i],p[(i+1)%4],q[(i+1)%4],q[i]],color)
-            face(q,top)
-        # Tires, body shell, glazing and distinct rear/front lamps.
-        for x in (-2.1,1.55):
-            for cy in (-2.35,2.05):box(x,x+.55,cy-.65,cy+.65,0,.86,1,1,1,1)
-        box(-1.95,1.95,-3.6,3.35,.55,1.65,3,2,2,3)
-        box(-1.55,1.55,-1.95,1.5,1.65,2.8,3,2,1,1)
-        if cop:box(-1.25,1.25,-.6,.1,2.8,3.14,2,2,2,2)
-        for x1,x2 in [(-1.8,-.85),(.85,1.8)]:
-            face([(x1,-3.66,.97),(x2,-3.66,.97),(x2,-3.66,1.48),(x1,-3.66,1.48)],3 if cop else 2)
-            face([(x1,3.4,.98),(x2,3.4,.98),(x2,3.4,1.48),(x1,3.4,1.48)],2)
-        for dep,pts,cl in sorted(faces,key=lambda a:-a[0]):d.polygon([proj(p) for p in pts],fill=cl)
-        # Rear view parked or under throttle. Hand-pixelled tires, glazing, bumper, lamps and plate.
-        if min(angle%(2*pi),2*pi-angle%(2*pi))<.01:
-            rows=[
-                '000000000000000000000000','000000000000000000000000',
-                '000000000000000000000000','000000000000000000000000',
-                '000000000000000000000000','000000003333333300000000',
-                '000000031222222130000000','000000312221122213000000',
-                '000003122211122221300000','000003111111111111300000',
-                '000133333333333333331000','000333333333333333333000',
-                '000332211111111112233000','000133311122221113331000',
-                '000133333311113333331000','000122222222222222221000',
-                '000111111111111111111000','000011100000000001110000',
-                '000011100000000001110000','000000000000000000000000','000000000000000000000000']
-            if cop:rows[4]='000000000332233000000000'
-            raw=Image.new('P',(24,21));raw.putdata([int(v) for row in rows for v in row])
-            fac=size/2.7; scaled=raw.resize((round(24*fac),round(21*fac)),Image.Resampling.NEAREST)
-            img=Image.new('P',(24,21));img.paste(scaled,((24-scaled.width)//2,round(18*(1-fac))))
-        return img
+    from vehicles import car,person,street_prop
     def encode(img):
         a=np.array(img);out=[]
         for half in range(2):
@@ -147,17 +105,7 @@ def make():
             for ang in range(16):
                 spritebanks.append(encode(car(ang*pi/8,scale,cop)))
     for phase in range(8):
-        img=Image.new('P',(24,21));d=ImageDraw.Draw(img)
-        s=phase%2
-        d.rectangle((10,2,13,5),fill=2);d.rectangle((10,2,13,3),fill=1)
-        d.polygon([(10,6),(13,6),(14,12),(9,12)],fill=3)
-        d.line((9,7,8-s,12+s),fill=2,width=1);d.line((14,7,15+s,13-s),fill=2,width=1)
-        d.polygon([(10,12),(12,12),(11-s,19),(9-s,19)],fill=1)
-        d.polygon([(12,12),(13,12),(14+s,18+s),(12+s,18+s)],fill=1)
-        factor=[.42,.7,1,1][phase//2]
-        if factor<1:
-            scaled=img.resize((round(24*factor),round(21*factor)),Image.Resampling.NEAREST)
-            tmp=Image.new('P',(24,21));tmp.paste(scaled,((24-scaled.width)//2,round(18*(1-factor))));img=tmp
-        spritebanks.append(encode(img))
+        spritebanks.append(encode(person([.42,.7,1,1][phase//2],phase%2)))
+    T['props']=b''.join(encode(street_prop(k,far)) for k in (4,5) for far in (True,False))
     T['art']=b''.join(spritebanks)
     return T,g

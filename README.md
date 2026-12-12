@@ -1,7 +1,7 @@
-# Night Shift · First drive
+# Night Shift · Night lights
 
-**Build 01 · v1**  
-Build the first driveable C64 street.
+**Build 02 · v2**  
+Add illuminated façades, roadside details and vehicle art.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

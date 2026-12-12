@@ -46,25 +46,42 @@ def extra(T,g):
     for y in range(12,109,6):
         for x in (34,100):points.append((x,y,0,0))
     for x in range(12,118,6):
-        for y in (23,100):points.append((x,y,0,0))
+        for y in (23,100):points.append((x,y,0,5))
+    for x in range(90,112,3):points.append((x,83,0,4))
     for x in range(42,91,4):points.append((x,68,0,1))
+    for x,y in [(91,52),(104,34),(103,94),(48,106),(34,81)]:
+        points.extend([(x,y,0,6),(x+1,y-2,0,7)])
     # Deck seams and rails climb and fall in world Z.
-    for x in range(48,82,4):
+    for x in range(48,82,6):
         for y in (90,109):
             points.append((x,y,2,2))
-        for y in (94,97,103,106):points.append((x,y,0,3))
+
     T['pxs']=blob(p[0] for p in points);T['pys']=blob(p[1] for p in points)
     T['pzs']=blob((terrain(p[0],p[1])+p[2]) for p in points)
     T['pstyle']=blob(p[3] for p in points)
     T['ramp']=blob(terrain(x,100) for x in range(128))
     # Per 4x4-cell zone and heading quadrant, conservative point lists; include a heading margin.
     lists=[];off=[]
+    # Local visibility for decorative markings. Test integer camera locations including a margin
+    # around long painted dashes. The runtime still depth-tests before drawing into the view.
     for ry in range(4):
         for rx in range(4):
-            off.append(len(lists));cx,cy=rx*32+16,ry*32+16
-            for j,(x,y,_,_) in enumerate(points):
-                if max(abs(x-cx),abs(y-cy))<=63:lists.append(j)
-            lists.append(255)
+            ys,xs=np.mgrid[ry*32:(ry+1)*32:2,rx*32:(rx+1)*32:2]
+            walk=g[ys//8,xs//8]==0;xs=xs[walk];ys=ys[walk]
+            headings=[[] for _ in range(4)]
+            for idx,(x,y,_,style) in enumerate(points):
+                dx=x-xs;dy=y-ys;close=(np.maximum(abs(dx),abs(dy))<=85)
+                visible=np.zeros(len(xs),dtype=bool)
+                for ex,ey in [(x,y),(x+(3 if style==5 else 0),y+(3 if style==0 else 0))][:2 if style in (0,5) else 1]:
+                    clear=close.copy()
+                    for j in range(1,20):
+                        cx=(xs*(20-j)+ex*j)//20;cy=(ys*(20-j)+ey*j)//20
+                        clear &= g[cy//8,cx//8]==0
+                    visible |= clear
+                for direction,h in enumerate([dy,dx,-dy,-dx]):
+                    if np.any(visible & (h>=-5)):headings[direction].append(idx)
+            for group in headings:
+                off.append(len(lists));lists.extend(group);lists.append(255)
     T['pointlist']=blob(lists);T['pointoffs']=off
     T['skypat']=blob(72+((i//4*31+i//9*7)%8) for i in range(256))
     a=T['art'];packed=bytearray();offsets=[]

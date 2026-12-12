@@ -55,7 +55,9 @@ clearstates:
  sta $5300,x
  inx
  bne clearstates
+ jsr boothud
  lda #255
+ sta hudmode
  ldx #3
 initcache:
  sta cacheart,x
@@ -875,13 +877,9 @@ alongxpos:
  adc camx
 alongend:
  sta ucoord
- and #4
- sta tex
- lda side
+ and #6
  asl
  asl
- asl
- ora tex
  sta tex
  lda mat
  sec
@@ -890,10 +888,26 @@ alongend:
  asl
  asl
  asl
+ asl
+ ora tex
+ ; Base character 96. Tile v occupies the low three bits.
  clc
  adc #96
- ora tex
  sta tex
+ ldx depth
+ cpx #42
+ bcc nearbytex
+ lda ucoord
+ and #8
+ ora #32
+ sta tex
+nearbytex:
+ ldx eye
+ lda eyeclass,x
+ ldx depth
+ clc
+ adc zclass,x
+ sta bandkey
  ldx mat
  lda heights,x
  sec
@@ -903,31 +917,82 @@ alongend:
  tax
  jsr elevlookup
  clc
- adc #7
- jmp rooftest
+ adc #30
+ jmp roofwithin
 aboveroof:
  tax
  jsr elevlookup
  sta temp
- lda #7
+ lda #30
  sec
  sbc temp
- bpl rooftest
+ bcs roofwithin
+ lda #255
+ sta roofcut
  lda #0
-rooftest:
- cmp #20
- bcc rooftop
- lda #19
-rooftop: sta top
+ beq roofrow
+roofwithin:
+ cmp #80
+ bcc roofvisible
+ lda #79
+roofvisible:
+ sta temp
+ and #3
+ sta roofcut
+ lda temp
+ lsr
+ lsr
+roofrow:
+ sta top
  ldx eye
  jsr elevlookup
  clc
- adc #7
- cmp #20
- bcc baseok
+ adc #30
+ cmp #80
+ bcc basevisible
+ lda #255
+ sta basecut
  lda #19
+ bne baseok
+basevisible:
+ sta temp
+ and #3
+ sta basecut
+ lda temp
+ lsr
+ lsr
 baseok:
  sta bot
+ lda basecut
+ bmi curbclipped
+ ldx ax
+ lda side
+ beq curbaxis
+ ldx ay
+curbaxis:
+ lda depth
+ sec
+ sbc walkgap,x
+ bcc curbclipped
+ beq curbclipped
+ tay
+ lda (tabptr),y
+ clc
+ adc #30
+ cmp #80
+ bcs curbclipped
+ sta temp
+ and #3
+ sta curbcut
+ lda temp
+ lsr
+ lsr
+ jmp curbready
+curbclipped:
+ lda #255
+ sta curbcut
+ lda #19
+curbready:sta curbrow
  jsr drawcolumn
  jsr deck
  lda column
@@ -966,30 +1031,33 @@ absolute:
  adc #1
 absdone:rts
 clearview:
+ lda angle
+ lsr
+ clc
+ adc #39
+ and #127
+ tay
  ldx #39
 clrcol:
  @background
+ dey
+ bpl skyvalid
+ ldy #127
+skyvalid:
  dex
  bmi clrdone
  jmp clrcol
 clrdone:rts
 drawcolumn:
- ldx column
- ldy rayang
- lda skypat,y
- sta $4540,x
  ldy mat
+ lda side
+ beq sunwall
+ lda wallshade,y
+ jmp walltone
+sunwall:
  lda wallcolors,y
+walltone:
  sta paint
- lda tex
- sta glyph0
- ora #1
- sta glyph1
- lda tex
- ora #2
- sta glyph2
- ora #3
- sta glyph3
  ; Patch the first instruction of the row past the wall to RTS for this column.
  ldx bot
  inx
@@ -1007,44 +1075,75 @@ patchend:sta $ffff
  lda whigh,x
  sta tabptr+1
  ldx column
- ldy paint
+ ldy bandkey
  jsr jumpwall
- lda #$a5
+ lda #$b9
 restore:sta $ffff
  ; Only add a cornice to an actual visible roofline.
  ldx top
- beq skiprim
+ ldy roofcut
+ bmi skiprim
  cpx bot
  beq skiprim
  lda rowlo,x
  sta destptr
  lda rowhi,x
  sta destptr+1
+ lda roofedge,y
  ldy column
- lda #88
+ sta (destptr),y
+ lda destptr+1
+ and #3
+ ora #$58
+ sta destptr+1
+ lda bgcolors,x
  sta (destptr),y
 skiprim:
  ldx bot
- cpx #19
- beq wallend
+ ldy basecut
+ bmi wallend
+ lda rowlo,x
+ sta destptr
+ lda rowhi,x
+ sta destptr+1
+ lda baseedge,y
+ ldy column
+ sta (destptr),y
+ cpx curbrow
+ bcs wallend
+ ldy #0
+ lda ucoord
+ and #3
+ bne nopaverjoint
+ iny
+nopaverjoint:
+ lda paving,y
+ sta temp
+nextpaver:
+ inx
+ cpx curbrow
+ beq lastpaver
  lda rowlo,x
  sta destptr
  lda rowhi,x
  sta destptr+1
  ldy column
- lda #89
+ lda temp
  sta (destptr),y
- lda depth
- cmp #29
- bcs wallend
- inx
- cpx #20
- bcs wallend
+ jmp nextpaver
+lastpaver:
  lda rowlo,x
  sta destptr
  lda rowhi,x
  sta destptr+1
- lda #90
+ ldy curbcut
+ bmi clippedpaver
+ lda curbedge,y
+ jmp putpaver
+clippedpaver:
+ lda temp
+putpaver:
+ ldy column
  sta (destptr),y
 wallend:rts
 jumpwall:jmp (tabptr)
@@ -1147,9 +1246,9 @@ groundy:
  sbc objz
  sta zdelta
  jsr absolute
- cmp #12
+ cmp #10
  bcc smallz
- lda #11
+ lda #9
 smallz:
  tax
  lda ypixlo,x
@@ -1172,6 +1271,11 @@ groundup:
  lda #0
 groundgood:rts
 roadpaint:
+ lda angle
+ clc
+ adc #32
+ and #64
+ sta roadhead
  lda camy
  lsr
  lsr
@@ -1185,6 +1289,19 @@ roadpaint:
  lsr
  lsr
  ora zone
+ asl
+ asl
+ sta temp
+ lda angle
+ clc
+ adc #32
+ lsr
+ lsr
+ lsr
+ lsr
+ lsr
+ lsr
+ ora temp
  tax
  lda listlo,x
  sta listptr
@@ -1196,7 +1313,9 @@ nextmark:
  ldy pointidx
  lda (listptr),y
  cmp #255
- beq endmarks
+ bne autojmp0endmarks
+ jmp endmarks
+autojmp0endmarks:
  tax
  stx pointid
  lda pxs,x
@@ -1204,10 +1323,32 @@ nextmark:
  lda pys,x
  sta objy
  jsr project
- bcs skipmark
+ bcc autojmp0skipmark
+ jmp skipmark
+autojmp0skipmark:
  ldx pointid
  lda pzs,x
  sta objz
+ lda objd
+ cmp #35
+ bcs singlestamp
+ lda pstyle,x
+ beq renderdash
+ cmp #5
+ bne singlestamp
+renderdash:
+ jsr dashsegment
+ bcs autojmp1skipmark
+ jmp skipmark
+autojmp1skipmark:
+ ldx pointid
+ lda pxs,x
+ sta objx
+ lda pys,x
+ sta objy
+ jsr project
+ bcs skipmark
+singlestamp:
  jsr groundy
  lsr
  lsr
@@ -1219,9 +1360,46 @@ nextmark:
  sta destptr
  lda rowhi,x
  sta destptr+1
+ stx markrow
  ldx pointid
  ldy pstyle,x
+ cpy #4
+ bne laneorient
+ ldx #0
+ lda objd
+ cmp #28
+ bcs zebraready
+ ldx #1
+ lda objpx
+ bpl zebraready
+ inx
+zebraready:
+ lda zebratile,x
+ jmp markselected
+laneorient:
+ cpy #0
+ beq markalongy
+ cpy #5
+ bne othermark
+ lda roadhead
+ eor #64
+ jmp laneview
+markalongy:
+ lda roadhead
+laneview:
+ bne markacross
+ lda objd
+ cmp #31
+ bcs marksmall
+ lda #93
+ bne markselected
+marksmall:lda #89
+ bne markselected
+markacross:lda #94
+ bne markselected
+othermark:
  lda roadglyph,y
+markselected:
  ldy objcol
  sta (destptr),y
  lda destptr+1
@@ -1236,6 +1414,142 @@ nextmark:
 skipmark:inc pointidx
  jmp nextmark
 endmarks:rts
+ ; Project both ends of a painted road dash and join them in character space.
+dashsegment:
+ lda objd
+ sta linedepth
+ lda objcol
+ sta linex
+ jsr groundy
+ lsr
+ lsr
+ lsr
+ sta liney
+ ldx pointid
+ lda pstyle,x
+ beq dashnorth
+ lda objx
+ clc
+ adc #3
+ sta objx
+ jmp dashend
+dashnorth:
+ lda objy
+ clc
+ adc #3
+ sta objy
+dashend:
+ jsr project
+ bcc dashprojected
+ rts
+dashprojected:
+ lda objcol
+ sta endx
+ jsr groundy
+ lsr
+ lsr
+ lsr
+ sta endy
+ lda #1
+ sta linestepx
+ sta linestepy
+ lda endx
+ sec
+ sbc linex
+ bpl dashdxok
+ dec linestepx
+ dec linestepx
+ jsr absolute
+dashdxok:
+ sta linedx
+ lda endy
+ sec
+ sbc liney
+ bpl dashdyok
+ dec linestepy
+ dec linestepy
+ jsr absolute
+dashdyok:
+ sta linedy
+ ldy #3
+ asl
+ cmp linedx
+ bcc dashglyph
+ ldy #0
+ lda linedx
+ asl
+ cmp linedy
+ bcc dashglyph
+ lda linestepx
+ eor linestepy
+ ldy #1
+ bpl dashglyph
+ iny
+dashglyph:
+ lda lanetiles,y
+ sta lineglyph
+ lda linedx
+ sec
+ sbc linedy
+ sta lineerr
+dashdraw:
+ ldx liney
+ cpx #20
+ bcs dashadvance
+ lda rowlo,x
+ sta destptr
+ lda rowhi,x
+ sta destptr+1
+ ldy linex
+ lda wallz,y
+ cmp linedepth
+ bcc dashadvance
+ lda lineglyph
+ sta (destptr),y
+ lda destptr+1
+ and #3
+ ora #$58
+ sta destptr+1
+ lda #15
+ sta (destptr),y
+dashadvance:
+ lda linex
+ cmp endx
+ bne dashstep
+ lda liney
+ cmp endy
+ beq dashdone
+dashstep:
+ lda lineerr
+ asl
+ sta lineerr2
+ clc
+ adc linedy
+ bmi dashskipx
+ lda lineerr
+ sec
+ sbc linedy
+ sta lineerr
+ lda linex
+ clc
+ adc linestepx
+ sta linex
+dashskipx:
+ lda linedx
+ sec
+ sbc lineerr2
+ bmi dashdraw
+ lda lineerr
+ clc
+ adc linedx
+ sta lineerr
+ lda liney
+ clc
+ adc linestepy
+ sta liney
+ jmp dashdraw
+dashdone:clc
+ rts
 actors:
  lda #0
  sta acount
@@ -1298,6 +1612,38 @@ pedforward:
  sta objy
  sta adir
  jsr offer
+ lda zone
+ ; The point-list zone is the row start. Add the camera x zone.
+ ldx camx
+ txa
+ lsr
+ lsr
+ lsr
+ lsr
+ lsr
+ ora zone
+ asl
+ asl
+ sta propindex
+nextfurniture:
+ lda acount
+ cmp #4
+ bcs sortactors
+ ldy propindex
+ ldx furnlist,y
+ lda furnx,x
+ sta objx
+ lda furny,x
+ sta objy
+ lda furnkind,x
+ sta atype
+ lda angle
+ sta adir
+ jsr offer
+ inc propindex
+ lda propindex
+ and #3
+ bne nextfurniture
 sortactors:
  ldx #0
  lda #255
@@ -1376,6 +1722,22 @@ hassize:
 sizeok:
  ldx actorid
  lda akind,x
+ cmp #4
+ bcc mobileart
+ sec
+ sbc #4
+ clc
+ adc #$5e
+ sta srcptr+1
+ lda #0
+ ldy best
+ cpy #28
+ bcs propdistance
+ lda #128
+propdistance:
+ sta srcptr
+ jmp pairsource
+mobileart:
  cmp #2
  bcs personart
  ldy size
@@ -1476,6 +1838,7 @@ srcaligned:sta srcptr
  adc #$54
  adc cachebank,y
  sta srcptr+1
+pairsource:
  ldx slot
  lda destlo,x
  sta destptr
@@ -1667,38 +2030,12 @@ copyrightside:
  bne copyrightside
  rts
 hud:
- ldx #39
-hudloop:
- lda header,x
- sta $4400,x
- lda route,x
- sta $4428,x
- lda bottomline,x
- sta $47c0,x
  lda sdrive
- beq walkerhud
- lda dash,x
- sta $4770,x
- lda drivehelp,x
- jmp sethelp
-walkerhud:
- lda footdash,x
- sta $4770,x
- lda foothelp,x
-sethelp:
- sta $4798,x
- lda #3
- sta $5800,x
- lda #3
- sta $5828,x
- lda #7
- sta $5b70,x
- lda #1
- sta $5b98,x
- lda #3
- sta $5bc0,x
- dex
- bpl hudloop
+ cmp hudmode
+ beq dashboard
+ sta hudmode
+ jsr modehud
+dashboard:
  lda sdrive
  beq locname
  lda sspd
@@ -1709,6 +2046,21 @@ speedval:
  ora #48
 setspeed:
  sta $4770+15
+ lda sspd
+ bpl gaugepositive
+ lda #1
+gaugepositive:
+ sta temp
+ ldx #6
+gaugeloop:
+ cpx temp
+ lda #27
+ bcs gaugeempty
+ lda #28
+gaugeempty:
+ sta $4781,x
+ dex
+ bpl gaugeloop
 locname:
  lda syaw
  clc
@@ -1762,7 +2114,7 @@ present:
 publish:
  @publish
  inx
- cpx #250
+ cpx #200
  bne publish
  ldx #0
  ldy #0
@@ -1886,6 +2238,7 @@ autojmp3deckno:
  lda (fpy),y
  clc
  adc camy
+ sta fyworld
  cmp #88
  bcc outsidep
  cmp #112
@@ -1899,6 +2252,14 @@ autojmp3deckno:
  sta floorz
  lda #1
  sta floorflag
+ lda fyworld
+ cmp #92
+ bcc barrier
+ cmp #108
+ bcc slicey
+barrier:
+ inc floorflag
+ inc floorz
  jmp slicey
 outsidep:
  lda #0
@@ -1908,34 +2269,31 @@ slicey:
  lda eye
  sec
  sbc floorz
- sta camfloor
- jsr absolute
- tax
- lda elevlo,x
- sta tabptr
- lda elevhi,x
- sta tabptr+1
- ldy fidx
- lda fdist,y
- tay
- lda (tabptr),y
- ldx camfloor
- bmi lowerdeck
  clc
- adc #7
- jmp filldeck
-lowerdeck: sta ptemp
- lda #7
- sec
- sbc ptemp
- bcs filldeck
- lda #0
+ adc #5
+ asl
+ asl
+ asl
+ asl
+ ora fidx
+ tax
+ lda groundrow,x
 filldeck:
  cmp floorlim
  bcs pastslice
  sta deckrow
  lda floorflag
  beq updatedeck
+ cmp #2
+ bne plainroad
+ lda fxworld
+ and #4
+ lsr
+ lsr
+ clc
+ adc #59
+ jmp plaindeck
+plainroad:
  lda fxworld
  and #7
  cmp #2
