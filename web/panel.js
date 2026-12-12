@@ -61,7 +61,23 @@ function radar(){
 }
 function say(s,ms=2300){message=s;flashUntil=performance.now()+ms}
 let canvasImage
+const profileInk=['#676181','#88f1d6','#fff197']
+const track=$('track').getContext('2d')
+function showProfiles(){
+ const held=!!r('fastpass'), n=city.profiles.reduce((a,k)=>a+(k===1),0)
+ const info=city.ledger?'Ledger':held?'Street held':r('angle')%64?'Off axis':n+' / 40 reused'
+ $('tracecount').textContent=info
+ if(!$('reuse').open)return
+ track.clearRect(0,0,400,10)
+ for(let j=0;j<40;j++){
+   const k=city.ledger||held?0:city.profiles[j]
+   track.fillStyle=profileInk[k]
+   track.fillRect(10*j+1,k?0:4,8,k?10:6)
+ }
+}
+$('reuse').addEventListener('toggle',showProfiles)
 function paint(){
+ showProfiles()
  $('demo').textContent=demoAt>=0?'Take over':started?'Demo on a fresh drive':'▶ Play taxi demo'
  $('crossing').hidden=started
  $('demo').disabled=started&&demoAt<0

@@ -10,7 +10,8 @@ python3 measure.py >proof/measure.txt
 python3 columns.py
 python3 compare.py >proof/compare.txt
 python3 drivecheck.py >proof/fixed-drive.txt
-python3 verify_coast.py >proof/release.txt
+python3 motion.py >proof/motion.txt
+python3 verify_glide.py >proof/release.txt
 node streets.js >proof/streets.txt
 node footsteps.js >proof/footsteps.txt
 python3 parity.py > proof/parity.txt
@@ -20,6 +21,7 @@ python3 cadence.py >proof/cadence.txt
 if test -n "${BROWSER:-}"; then
  python3 viewtest.py >proof/browser.txt
  python3 test_demo.py >proof/demo.txt
+ python3 profiletest.py >proof/profiletest.txt
 fi
 if test "${VIDEO:-0}" = 1; then
  node video.js

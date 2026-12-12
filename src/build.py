@@ -116,6 +116,8 @@ import sweep
 src=sweep.apply(src,T,D,pointers)
 import coast
 src=coast.apply(src,T,D,pointers)
+import glide
+src=glide.apply(src,T,D,pointers)
 _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
 code_end=trial['mainend']
 print('Simulation end',hex(trial['driveend']))
@@ -169,6 +171,7 @@ T['reuse_mask']=bytes([0]+[128 if d==1 else 64 for d in deltas])
 mem,sy,end=assemble(src,T,D)
 sweep.validate(sy,T)
 coast.validate(sy,T,mem)
+glide.validate(sy,mem)
 print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
 layout = {
     'code': {'address': 0x1000, 'bytes': code_end-0x1000},

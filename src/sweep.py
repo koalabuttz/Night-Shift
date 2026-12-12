@@ -488,7 +488,8 @@ def validate(sy,T):
     # The patched relative branches jump over whole sequences of stores.
     # Verify instruction widths and destinations after final assembly.
     assert len(T['rimStroke'])==240
-    assert len(T['streetbranch'])==len(T['shadejump'])==15
+    assert len(T['streetbranch'])==16 and len(T['shadejump'])==15
+    assert sy['shadebranch']-2 == sy['downjmp']+2+T['streetbranch'][15]
     assert sy['shadechain']==sy['shadebranch']+2
     assert sy['noground']-sy['shadechain']==45
     for i in range(15):

@@ -1,9 +1,9 @@
 {
-  "id": "coast",
-  "name": "Coast",
+  "id": "glide",
+  "name": "Glide",
   "sha256": {
-    "d64": "cc5ac8223148f3aff1fc1886b618bfaa2269b137f36ee81d05c988ddf4e2eae4",
-    "prg": "2605c7748b9b26e575f6e42de40b8770151f93b13da9cea12f82e797eba4fe4f",
-    "html": "283c663861cb55829379bad702e622edc8d15ea4b14b62eeee6649422fab65cd"
+    "d64": "3dfe15dbf5801fbc99c8fceb4e1cc5d6b1f07a2ccb7c62fd674f82d119159938",
+    "prg": "89cbfac4c90da3420692c3ba896b4874dcd037e09217981b1019210a2988bb3f",
+    "html": "b16f1dac1eb1bb67844eceeeb69ddca30a9e1ad4c0b422fafda8d81be3dfb568"
   }
 }

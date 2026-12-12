@@ -1,63 +1,80 @@
-# Night Shift • Coast
+# Night Shift · Glide
 
-[Play offline](Night-Shift-Coast.html) · [Watch Sweep and Coast side by side](Night-Shift-Coast-Compare.mp4) · [Watch Coast at simulated CPU speed](Night-Shift-Coast.gif) · [See the 25 Hz tour with sound](Night-Shift-Coast.mp4)
+[Play offline](Night-Shift-Glide.html) · [Watch Coast and Glide together](Night-Shift-Glide-Compare.mp4) · [Load the disk](Night-Shift-Glide.d64) · [Run the PRG](Night-Shift-Glide.prg)
 
-Coast cuts **7.3%** from the average cost of a complete redraw across 128 views. Every matched frame in those views took fewer cycles. The 40 columns, sub-character window shapes, sloped roofs, wet reflections, street markings and 8,192 resident identities remain in place.
+Open **Wall profiles** below the screen and start the taxi demo. Watch the mint bars spread along the buildings as the cab gets moving. Gold marks a profile the C64 just saved. Grey means the ordinary renderer handled that column. Turn across the street and the mint bars disappear. Tap a driving control to take over.
 
-For a quick comparison, watch the taxi climb the bridge and turn near the crest. The two games receive the same inputs. Each side holds its last completed picture, so at a particular moment the cars may be in slightly different positions. In the offline player, tap the taxi demo and take over by touching a driving control. It can draw up to 25 Hz on a sufficiently fast host.
+The offline viewer runs the disk program in a JavaScript CPU host. It can draw at 25 Hz when the device keeps up. Its extra bars observe the instructions that ran in each column. The side-by-side video uses a separate CPU timing simulation. Both games receive the same input, and each holds its last completed frame. Their cars can occupy slightly different positions at the same time.
 
-## What the compiler changed
+## What survived the experiment
 
-The [new pass](joy/block/coast.py) runs after Sweep. The [assembly](joy/block/.build/compiled.asm) shows the complete result. In the source tree and raw data, **play** is the previous Sweep build and **joy** is Coast.
+At a fixed distance from a long building, the shop windows move across the screen as you drive. The height of the curb at the left edge can stay exactly the same. We tried keeping that part of the calculation across frames. On the taxi run, **the wall cache saved 402 cycles per full redraw**. All changes together saved 1,526 cycles, about 1.15%. At the larger CPU budget, Glide completed one extra full redraw in 12.56 seconds.
 
-- **Building façades.** Adjacent columns often share the same arrangement of floors even as the windows change width. The compiler finds the rows each floor pattern can reach by enumerating eye heights, projected scales and materials. When the pattern changes, the C64 writes those row selectors into the drawing instructions. Each column still samples its own glass, brickwork and lighting. The table shrank from 2,100 to 1,636 bytes.
-- **Skyline.** The top nine rows enter the sky routine through a dedicated roof edge. The renderer keeps the last background tile and slope for each column. A changed pair queues a column number. During screen publication the game draws only those eight-byte characters directly into the active character set. This removes a 320-byte staging buffer. It also moves work into the screen update, so the full loop is the most useful comparison.
-- **Street.** The grid walk keeps its signed error in a CPU register. Screen projection tables omit offsets beyond both display edges. Each angled lane marking selects a dominant axis once, then advances just one error term per dot. Horizontal and vertical lines use the same integer rounding as before.
-- **Traffic.** The patrol planner was sharing two bytes with the renderer’s snapshot of the first two cars. An interrupt could replace their horizontal positions mid-frame. The planner now owns separate bytes at $08EA and $08EB. The snapshot takes less time with interrupts disabled. The resident loop calculates the one active departure in four directly.
-- **Stops.** When the camera, player, vehicle, damage, speed and dashboard match, the game can reuse the street during a chase or arrest. Pedestrians, patrol lights, cars and signs keep updating.
+This is a narrow form of temporal reuse. The C64 still determines the visible surface of every column from the current camera. It never shifts old screen pixels or guesses which wall is in front. It can reuse a vertical cross-section while the horizontal sample moves to a new piece of the building. Fresh windows, light, signs, the bridge and moving sprites keep their normal drawing order.
 
-The packed program dropped from 38,522 to 38,080 bytes. The [memory layout](joy/block/.build/layout.json) records 1,588 bytes across separate gaps. Its largest gap is 896 bytes. The linker places indexed tables on page boundaries where possible. The game uses ordinary 6502 instructions and the stock 64 KB configuration.
+### The rule
 
-## How much faster
+The [compiler pass](joy/block/glide.py) runs after Coast. See the [emitted assembly](joy/block/.build/compiled.asm) for the exact instructions. The **play** tree is Coast. The **joy** tree is Glide.
 
-The [stage benchmark](measure.py) boots both disk programs. Each [camera probe](proof/poses.csv) forces a fresh street. CPU cycles below exclude interrupts and video-chip bus use. Each maximum is the largest observation in these 128 probes.
+1. The normal renderer first exploits any identical scale in the previous column. Glide tests the remaining interior wall samples when facing a cardinal direction. The wall must run parallel to that direction, at a perpendicular distance of one to eight world units.
+2. For these orientations both axes select the same normalized projection row. A column index, distance, material and camera height identify the projected shape. Glide requires a matching plane and material in the adjacent column of the current view, with its base visible. This reconstructs the slope inputs and excludes clipped cases that could depend on an earlier wall.
+3. A hit restores 13 bytes including the roof, curb, wall base, band selector and state used by the next column. The two tag bytes and 13 result bytes occupy 600 bytes for 40 columns. The entries can survive a turn or a stop. A miss runs the ordinary projection. For that column alone the code temporarily changes the instruction at the return point to a branch into the capture routine. That routine restores the instruction before drawing continues.
 
-| CPU cycles per view | Sweep | Coast |
+### Where the cycles went
+
+The first version cached interiors at all distances. Its writes consumed the savings. A second version shared the ground between different façades and recomputed the roof when necessary. That extra work also failed to pay. Restricting admission to one map cell kept short-lived, distant surfaces from replacing useful nearby ones.
+
+| Iteration | Mean CPU cycles per full taxi redraw |
+| --- | ---: |
+| Coast | 132,406 |
+| All eligible distances | 132,410 |
+| Separate ground and roof reuse | 132,419 |
+| Nearby walls only | 132,234 |
+| Revised dispatch and pavement | 131,415 |
+| Second vehicle pose and faster decompression | 131,204 |
+| Glide with one-shot capture and simpler curb selection | 130,880 |
+
+The [development log](proof/iterations.csv) preserves the same 106 samples for each iteration, including six stationary updates omitted from these means. Code placement also changes between builds. The separate switch-off experiment below measures the wall cache with the binary layout held constant.
+
+Glide skips rain tiles that paving would cover, retains the colour writes needed under that paving and selects a flush curb before fetching a hidden wall edge. Sign handling now follows the drawing code directly. Two existing vehicle sprite banks per slot retain their previous pose tags. A return to either pose can skip decompression, while occlusion and colour are evaluated again.
+
+The packed PRG grew from 38,080 to 38,371 bytes. The [linker map](joy/block/.build/layout.json) has 690 bytes left across discontinuous allocation gaps. The largest is 179 bytes. The cache is a real trade for future art and gameplay code.
+
+## What was measured
+
+[Matched motion tests](motion.py) run each sample three times using py65. In the middle run a four-cycle BIT replaces the call that enables the wall cache. All branches then keep their original projection targets. This preserves the asset and code addresses and incurs four cycles of overhead for the switch. The [per-frame data](proof/motion.csv) include RGB hashes, hit and fill counts and the exact times. These counts exclude interrupts and VIC-II bus stalls.
+
+| Workload | Coast | Glide with profiles off | Glide | Saved by profiles |
+| --- | ---: | ---: | ---: | ---: |
+| Eight straight traversals, 176 full draws | 130,476 | 129,452 | 128,943 | 509 cycles |
+| Taxi, 100 full draws | 132,406 | 131,282 | 130,880 | 402 cycles |
+| Taxi, 68 cardinal views | 129,367 | 128,189 | 127,580 | 608 cycles |
+| Taxi, 32 off-axis views | 138,864 | 137,855 | 137,891 | −36 cycles |
+
+The straight tests use injected positions, spaced three units apart. The [fixed taxi replay](drivecheck.py) samples actual game physics every four simulation ticks. It had 609 profile hits and 179 fills. Glide beat Coast on 96 of the 100 full redraws. At tick 192 the camera filled 23 entries with zero hits. That frame cost 3,873 more cycles. The [largest full draw on this replay](proof/fixed-drive.txt) still fell from 172,656 to 171,531 cycles.
+
+Across [128 independent camera probes](proof/poses.csv), the mean full loop fell from 126,754 to 125,610 cycles. Eleven views got slower. The [stage breakdown](proof/columns.csv) shows that projection itself got more expensive on these discontinuous views. The other savings offset that cost overall. The taxi tape helped choose the cache policy, so its benefit may differ on another route.
+
+### What that means in motion
+
+The [interrupt simulation](timing_irq.py) runs the [same 424 ticks](tour.json) from seed $9358 on both builds. Physics runs at 25 ticks per second with 50 interrupts per second. The [cadence report](proof/cadence.txt) counts completed full street draws for ticks 31 through 344. It excludes updates that keep the whole street and refresh actors.
+
+| Synthetic CPU budget per interrupt | Coast | Glide |
 | --- | ---: | ---: |
-| Geometry, mean | 84,422 | 76,565 |
-| Road markings and lights, mean | 19,884 | 17,744 |
-| Actors, mean | 15,273 | 13,957 |
-| Screen publication, mean | 15,286 | 17,317 |
-| Complete loop including setup, mean | 136,689 | 126,754 |
-| Complete loop, 95th percentile | 174,618 | 164,584 |
-| Complete loop, largest observed | 185,348 | 175,791 |
+| 19,700 cycles | 88 draws · 7.01 Hz | 89 draws · 7.09 Hz |
+| 17,200 cycles | 76 draws · 6.05 Hz | 77 draws · 6.13 Hz |
 
-The [instruction profile](proof/columns.csv) counts each instruction from geometry entry up to road painting once. The wall rows including specialization saved 659 cycles per frame. Roof edge code in that interval fell by 5,055 cycles, while publication grew by 2,031. Combining geometry and publication gives a 5.8% saving. The [release checks](proof/release.txt) show the smallest and largest gains across views.
+These are CPU simulations. Actual video timing, display contention, tearing and joystick feel on a physical C64 remain unmeasured. The [simulated clip](Night-Shift-Glide.gif) follows the larger budget. The [25 Hz tour](Night-Shift-Glide.mp4) is a host preview with synthetic sound. The comparison uses that sound mix.
 
-The [fixed drive](proof/fixed-drive.csv) takes a snapshot every four simulation ticks. All 106 RGB hashes agree. Both programs fully redrew 100 of those frames, averaging **142,106 → 132,406 cycles**. Coast saved between 6,170 and 11,779 cycles on each of the 100 full draws. Both reused one picture. Coast reused five more while stopped. Including those six gives [10.6% savings across the drive](proof/fixed-drive.txt).
+### Checks
 
-### A timed taxi run
-
-The [interrupt test](timing_irq.py) feeds the same [424 ticks of joystick input](tour.json) to both programs under py65. Interrupts can fall between instructions. Both start from seed $9358 with 50 interrupts and 25 simulation ticks per second. Each completes one arrest. The table counts full street draws completed from tick 31 through 344, a 12.56-second interval starting at the taxi pickup. The second budget checks sensitivity to a smaller CPU allowance.
-
-| Cycles per interrupt | Sweep | Coast |
-| --- | ---: | ---: |
-| 19,700 | 82 draws · 6.53 Hz | 88 draws · 7.01 Hz |
-| 17,200 | 70 draws · 5.57 Hz | 76 draws · 6.05 Hz |
-
-The [comparison video](Night-Shift-Coast-Compare.mp4) uses the higher budget. Its running counters show the whole 16.96 seconds. The closing card isolates the taxi interval. Coast finished 180 loops in the whole run, comprising 112 full draws and 68 cached updates. Sweep finished 121 loops, with 109 full draws and 12 cached updates. The higher total reflects extended stops. [Interval counts](proof/cadence.txt) and [raw timings](proof/timing.jsonl) are included.
-
-A physical C64 still needs testing. This simulation omits VIC-II bus contention and raster timing. The late writes to roof characters deserve particular attention for visible changes during screen scanout. The sound mix approximates the SID registers. Sustaining 12–15 full street draws per second remains an open goal.
-
-## Verification
-
-- [14,064 display comparisons](proof/streets.txt) cover 3,000 randomized poses at three times, 1,280 reversals, 424 taxi ticks and 3,360 stationary patrol checks against forced full draws. All compared RGBA pixels, glyphs, colour, active sprite data and wall depths matched. These paired tests sample equivalent game states between ticks. They can preserve defects common to both versions.
-- The [interrupt test for traffic](coherence.py) takes a snapshot and delivers two interrupts just before camera setup on every tick. The [results](proof/coherence.txt) show changes in 215 of 424 Sweep snapshots and zero Coast snapshots. That is a deliberate stress condition. The number of visible glitches in ordinary play is unknown.
-- [Storefront checks](proof/shops.txt) use an independent map model. [CPU parity checks](proof/parity.txt) compare 40 RGB hashes and a save record. [Resident tests](proof/memory.txt) cover two seeds. [Walking](proof/footsteps.txt), [browser](proof/browser.txt) and [tour](proof/demo.txt) checks cover on-foot start, the ledger, controls, touch takeover and save/load.
+- [18,204 paired renders](proof/streets.txt) matched the previous game in final RGBA, visible character shapes, colours, depth and active sprite data. The added 4,140 translation, reversal and re-entry cases include 22,209 hits, 5,453 fills and 276 off-axis views with zero profile activity.
+- [Two CPU implementations](proof/parity.txt) matched 40 RGB snapshots, game state and the final save. [Interrupted traffic](proof/coherence.txt) stayed consistent across the taxi replay. [Shopfront probes](proof/shops.txt) cover both returns.
+- The [browser test](proof/demo.txt) checks the walking start, demo takeover and slower display option. The [monitor test](profiletest.py) checks the displayed marks against the native hit count. The timing CSV files use H for a hit, F for a fill and a dot for other columns.
 
 ## Play on a C64
 
-Use a writable copy of [the game disk](Night-Shift-Coast.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Coast.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
+Use a writable copy of [the game disk](Night-Shift-Glide.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Glide.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
 
 | Action | C64 | Offline player |
 | --- | --- | --- |

@@ -88,3 +88,32 @@ for(let j=0;j<240;j++){
     }
 }
 console.log('Patrol holds against forced full draws',{probes,hits:skipped-begin,total:changed+skipped,changed,skipped})
+
+// Force consecutive street updates for translated walls, then reverse,
+// rotate one step off-axis, and return to the same site. Preserve cache
+// contents when teleporting between unrelated sites to stress the tags.
+let samples=0,hits=0,fills=0,offaxis=0
+a=before();b=after()
+const streets=[[0,32,23,98],[0,94,26,98],[0,101,24,99],
+               [64,24,15,112],[64,66,32,94],[64,101,19,109]]
+for(let [dir,center,lo,hi] of streets)for(let lane=-3;lane<=3;lane++)
+ for(let sign of [1,-1])for(let t=lo;t<=hi;t+=2){
+   const d=sign===1?t:hi+lo-t
+   let x=dir?d:center+lane,y=dir?center+lane:d
+   if(b.m[S.city+(y>>3)*16+(x>>3)])continue
+   let base=(dir+(sign===1?0:128))&255
+   for(let h of ((t-lo)%26?[base]:[base,(base+4)&255,(base+128)&255,base])){
+     const car=(lane+4)&1
+     const st={px:x,py:y,driving:car,ride:car?1:255,cyaw:h,yaw:h,ticks:samples&255,
+               clockH:samples>>8,speed:5,validscene:0}
+     for(let [k,v] of Object.entries(st)){a.m[P[k]]=v;b.m[S[k]]=v}
+     a.frame();b.frame();same('slide '+samples)
+     assert.equal(b.m[S.postface],0xa6)
+     assert.equal(b.m[S.postface+1],S.column)
+     const H=b.profiles.filter(k=>k===1).length,F=b.profiles.filter(k=>k===2).length
+     if(h%64){assert.equal(H+F,0);offaxis++}
+     hits+=H;fills+=F;samples++
+   }
+ }
+assert(hits>1000&&fills>500&&offaxis>0)
+console.log('Translations, reversals and re-entry',{samples,hits,fills,offaxis,total:changed+skipped})

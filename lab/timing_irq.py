@@ -1,5 +1,5 @@
 """Interrupt mainline code mid-instruction stream. No VIC or IEC emulation.
-Two CPU budgets per interrupt, comparing Coast and Sweep."""
+Two CPU budgets per interrupt, comparing Glide and Coast."""
 from run import World
 from machine import Native
 import json,csv
@@ -21,6 +21,8 @@ def trial(arg):
  due=c.processorCycles+budget
  cycles=[];shots=[];irqs=[];ticks=0
  start=last=c.processorCycles
+ trace=bytearray(b'.'*40)
+ hit,fill=s.get('glidehit',-1),s.get('glidewrite',-1)
  step=c.step
  while ticks<len(buttons)*2:
     if c.processorCycles>=due and not c.p&4:
@@ -32,10 +34,14 @@ def trial(arg):
         irqs.append(c.processorCycles-t)
         ticks+=1;due+=budget
         continue
+    if c.pc==hit:trace[m[s['column']]]=ord('H')
+    if c.pc==fill:trace[m[s['column']]]=ord('F')
     step()
     if c.pc==s['mainloop']:
         dt=c.processorCycles-last;cycles.append(dt);last=c.processorCycles
         shots.append({k:b.read(k) for k in 'px py speed yaw driving ride wanted impact slide arrests outcount visibleN'.split() if k in s}|dict(tick=ticks//2,cycles=dt,cached=int(bool(b.read('fastpass')))))
+        shots[-1]['profiles']=trace.decode()
+        trace[:]=b'.'*40
         assert b.read('outcount')<=8
         if budget==19700:
             gif.append(b.framepic().quantize(palette=pal,dither=Image.Dither.NONE).resize((960,600),Image.Resampling.NEAREST))
@@ -48,7 +54,7 @@ def trial(arg):
     lengths=[end-begin for begin,end in zip(times,times[1:])]+[170]
     Path('proof/'+name+'-ms.json').write_text(json.dumps(times))
     Path(name+'-frames.rgb').write_bytes(b''.join(pic.convert('RGB').resize((320,200),Image.Resampling.NEAREST).tobytes() for pic in gif))
-    if name=='joy':gif[0].save('Night-Shift-Coast.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
+    if name=='joy':gif[0].save('Night-Shift-Glide.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
  return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),full=sum(1-r['cached'] for r in shots),moving_segment=sum(31<=r['tick']<345 for r in shots),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
 if __name__=='__main__':
  with ProcessPoolExecutor(3) as pool:

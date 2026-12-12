@@ -1,7 +1,7 @@
-# Night Shift · Coast
+# Night Shift · Glide
 
-**Build 17 · coast**  
-Compile coverage, roof and band drawing paths.
+**Build 18 · glide**  
+Cache actor poses and shorten common rendering paths.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

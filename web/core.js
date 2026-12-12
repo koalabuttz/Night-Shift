@@ -1,6 +1,7 @@
 // Execute the same packed program as the disk. This host supplies the
 // keyboard, two interrupt calls per tick and a sequential file service.
 function startCity(seed=0x9358,files={},crossing=false){
+ const profiles=new Uint8Array(40)
  const m=new Uint8Array(65536),io=new Uint8Array(4096),rgb=new Uint8ClampedArray(320*200*4)
  m.set(program.subarray(2),2049);m[1]=55;m[0x2a6]=1
  io[0xc04]=seed^0x58;io[0xc05]=(seed>>8)^0x93
@@ -63,6 +64,7 @@ function startCity(seed=0x9358,files={},crossing=false){
    }
  }
  function frame(k=0){
+   profiles.fill(0)
    key=k
    if(k)m[S.keylast]=0
    run(k===16?S.releasef1:S.mainloop)
@@ -119,5 +121,5 @@ function startCity(seed=0x9358,files={},crossing=false){
     return rgb
  }
  function roster(){return Array.from({length:25},(_,i)=>Array.from(m.slice(1024+i*40,1064+i*40),v=>String.fromCharCode(v<32?v+64:v)).join('')).join('\n')}
- return {m,io,step,frame,resume,pixels,roster,files,r:k=>m[S[k]],get ledger(){return ledger}}
+ return {m,io,profiles,step,frame,resume,pixels,roster,files,r:k=>m[S[k]],get ledger(){return ledger}}
 }
