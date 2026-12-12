@@ -1,5 +1,5 @@
 """Interrupt mainline code mid-instruction stream. No VIC or IEC emulation.
-Two CPU budgets per interrupt, plus the original Joyride program."""
+Two CPU budgets per interrupt, comparing Sweep and Footwork."""
 from run import World
 from machine import Native
 import json,csv
@@ -16,9 +16,11 @@ def trial(arg):
  b=World() if name=='joy' else Native('play')
  m,s,c=b.m,b.s,b.cpu
  m[s['rate']]=50
+ m[s['seedL']]=0x58
+ m[s['seedH']]=0x93
  due=c.processorCycles+budget
  cycles=[];shots=[];irqs=[];ticks=0
- last=c.processorCycles
+ start=last=c.processorCycles
  step=c.step
  while ticks<len(buttons)*2:
     if c.processorCycles>=due and not c.p&4:
@@ -35,16 +37,18 @@ def trial(arg):
         dt=c.processorCycles-last;cycles.append(dt);last=c.processorCycles
         shots.append({k:b.read(k) for k in 'px py speed yaw driving ride wanted impact slide arrests outcount visibleN'.split() if k in s}|dict(tick=ticks//2,cycles=dt))
         assert b.read('outcount')<=8
-        if name=='joy' and budget==19700:
+        if budget==19700:
             gif.append(b.framepic().quantize(palette=pal,dither=Image.Dither.NONE).resize((960,600),Image.Resampling.NEAREST))
-            times.append(round(c.processorCycles/9850)*10)
+            times.append(round((c.processorCycles-start)*1000/985000))
  assert b.read('ticks')+256*b.read('clockH')==len(buttons)
  with open(f'proof/{name}-{budget}.csv','w') as f:
     w=csv.DictWriter(f,fieldnames=list(shots[0]));w.writeheader();w.writerows(shots)
  assert b.read('ride')==1 and b.read('arrests')==1
  if gif:
     lengths=[end-begin for begin,end in zip(times,times[1:])]+[170]
-    gif[0].save('Night-Shift-Footwork.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
+    Path('proof/'+name+'-ms.json').write_text(json.dumps(times))
+    Path(name+'-frames.rgb').write_bytes(b''.join(pic.convert('RGB').resize((320,200),Image.Resampling.NEAREST).tobytes() for pic in gif))
+    if name=='joy':gif[0].save('Night-Shift-Sweep.gif',save_all=True,append_images=gif[1:],loop=0,duration=lengths,disposal=1,optimize=False)
  return dict(version=name,synthetic_cycles_per_irq=budget,game_ticks=ticks//2,redraws=len(cycles),mean_hz=round(len(cycles)*50/ticks,2),main_with_irqs=round(mean(cycles)),max_with_irqs=max(cycles),mean_irq=round(mean(irqs)),peak_irq=max(irqs))
 if __name__=='__main__':
  with ProcessPoolExecutor(3) as pool:

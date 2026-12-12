@@ -6,7 +6,7 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':390,'height':860},is_mobile=True,has_touch=True)
  errors=[]
  page.on('pageerror',lambda err:errors.append(str(err)))
- page.set_default_timeout(4500);page.goto(Path('Night-Shift-Footwork.html').resolve().as_uri())
+ page.set_default_timeout(4500);page.goto(Path('Night-Shift-Sweep.html').resolve().as_uri())
  page.tap('#crossing')
  page.wait_for_function("started && r('visibleN')>=3")
  assert page.evaluate("r('ride')===255 && r('px')===32 && r('py')===24 && !r('driving')")

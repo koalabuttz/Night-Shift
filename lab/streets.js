@@ -7,7 +7,7 @@ const P=symbols('play'),S=symbols('joy')
 const previous=pre.replace(/const S=.*?, C=/,'const S='+JSON.stringify(P)+', C=').replace(/atob\('[^']+'/,"atob('"+fs.readFileSync('play/block/.build/extracted.prg').toString('base64')+"'")
 const before=Function('module',previous+';return startCity')({})
 const after=require('./runtime').startCity
-const a=before(),b=after()
+let a=before(),b=after()
 let seed=122630,changed=0,skipped=0,signs=0,people=0
 const rand=n=>Math.floor(((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*n)
 const same=(j)=>{
@@ -16,7 +16,7 @@ const same=(j)=>{
     let c=a.m[left+i],d=b.m[right+i]
     const check=a.io[2048+i]===b.io[2048+i]
     let same=true
-    if(c!==d||c>=192)for(let k=0;k<8;k++)if(a.m[18432+c*8+k]!==b.m[18432+d*8+k])same=false
+    for(let k=0;k<8;k++)if(a.m[18432+c*8+k]!==b.m[18432+d*8+k])same=false
     if(!same||!check)throw Error('Street mismatch '+JSON.stringify({j,x:b.r('px'),y:b.r('py'),h:b.r('yaw'),car:b.r('driving'),cell:i,c,d,ink1:a.io[2048+i],ink2:b.io[2048+i],fast:b.m[S.fastpass]}))
   }
   for(let i=0;i<40;i++)assert.equal(a.m[P.wallz+i],b.m[S.wallz+i])
@@ -26,28 +26,46 @@ const same=(j)=>{
   for(let k=0;k<b.r('outcount');k++){
     assert.equal(a.io[39+k],b.io[39+k])
     let ptr=a.m[left+1016+k],upd=b.m[right+1016+k]
-    if(ptr>=148&&ptr<=153){
-      assert((upd>=72&&upd<=75)||(upd>=96&&upd<=111)||(upd>=148&&upd<=155))
-      people++
-      continue
-    }
+    if((ptr>=72&&ptr<=75)||(ptr>=96&&ptr<=111)||(ptr>=148&&ptr<=155))people++
     for(let n=0;n<63;n++)assert.equal(a.m[16384+ptr*64+n],b.m[16384+upd*64+n],'object pixels '+[j,k,ptr,upd,n])
   }
+  if(!Buffer.from(a.pixels().buffer).equals(Buffer.from(b.pixels().buffer)))throw Error('Final RGBA mismatch '+j)
   if(b.m[S.fastpass])skipped++
   else changed++
   signs+=b.m[S.signs]
 }
 let places=0
-for(let j=0;j<1800;j++){
+for(let j=0;j<3000;j++){
  let x,y
  do{x=rand(128);y=rand(128)}while(b.m[S.city+(y>>3)*16+(x>>3)]||(x>=116&&y>=40&&y<64))
  let angle=rand(256),car=rand(2),t=rand(65536),speed=rand(8),yaw=(angle+rand(49)-24)&255
  for(let n of [0,5,20]){
-   const state={px:x,py:y,cyaw:angle,yaw,driving:car,ride:car?randCar():255,ticks:t+n&255,clockH:t+n>>8&255,speed}
-   function randCar(){return j%7}
+   const state={px:x,py:y,cyaw:angle,yaw,driving:car,ride:car?j%7:255,ticks:t+n&255,clockH:t+n>>8&255,speed}
    for(const [key,v] of Object.entries(state)){a.m[P[key]]=v;b.m[S[key]]=v}
    a.frame();b.frame();same(j)
  }
  places++
 }
-console.log({places,changed,skipped,signs,people})
+console.log('Random locations and times',{places,changed,skipped,signs,people})
+let turns=0
+// Cross both lips of the raised road, including an immediate direction
+// reversal. Change bearing independently of the driver as the camera lags.
+for(let [x,y] of [[43,100],[49,100],[62,99],[67,102],[74,100],[88,100],[97,66],[115,51],[91,40],[32,24]]) {
+ for(let n=0;n<128;n++){
+   let dir=4*(n<64?n:127-n)
+   const car=(n>>6)&1
+   for(let [key,v] of Object.entries({px:x,py:y,cyaw:dir,yaw:(dir+(car?23:-19))&255,ride:car?1:255,driving:car,ticks:2*n,speed:car?6:3})){
+     a.m[P[key]]=v;b.m[S[key]]=v
+   }
+   a.frame();b.frame();same('turn '+x+','+y+','+n);turns++
+ }
+}
+let drive=0
+a=before();b=after()
+for(const [button,duration] of require('./tour.json')){
+ for(let n=0;n<duration;n++){
+    a.step(button);b.step(button);a.frame();b.frame();same('tour '+drive);drive++
+ }
+}
+console.log('Reversal probes and taxi inputs',{turns,drive,total:changed+skipped,changed,skipped})
+

@@ -112,6 +112,8 @@ import ride
 src=ride.drive(src,T,D,pointers)
 import footwork
 src=footwork.apply(src,T,D,pointers)
+import sweep
+src=sweep.apply(src,T,D,pointers)
 _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
 code_end=trial['mainend']
 print('Simulation end',hex(trial['driveend']))
@@ -150,6 +152,7 @@ T['absXX'] = bytes(flagged(a) for a in range(256))
 T['reuse_mask']=bytes([0]+[128 if d==1 else 64 for d in deltas])
 (ROOT/'.build/compiled.asm').write_text(src)
 mem,sy,end=assemble(src,T,D)
+sweep.validate(sy,T)
 print('Image end',hex(end),'unused by region',[(b-a) for a,b in regions])
 layout = {
     'code': {'address': 0x1000, 'bytes': code_end-0x1000},
@@ -158,30 +161,7 @@ layout = {
 }
 (ROOT/'.build/layout.json').write_text(json.dumps(layout,indent=2))
 # LZ stream is decoded backwards by a BASIC-compatible self-extractor.
-def compress(raw):
-    data=raw[::-1];hist=collections.defaultdict(lambda:collections.deque(maxlen=40))
-    tokens=[];buf=bytearray()
-    def flush():
-        if buf:tokens.append(bytes([len(buf)])+bytes(buf));buf.clear()
-    def insert(i):
-        if i+2<len(data):hist[data[i:i+3]].append(i)
-    i=0
-    while i<len(data):
-        best=0;where=0
-        for pos in reversed(hist.get(data[i:i+3],())):
-            n=0;limit=min(130,len(data)-i)
-            while n<limit and data[pos+n]==data[i+n]:n+=1
-            if n>best:best=n;where=i-pos
-            if best==limit:break
-        if best>=4:
-            flush();tokens.append(bytes([128+best-3,where&255,where>>8]));span=best
-        else:
-            buf.append(data[i]);span=1
-            if len(buf)==127:flush()
-        for j in range(span):insert(i+j)
-        i+=span
-    flush()
-    return (b''.join(tokens)+bytes([0]))[::-1]
+from pack import compress
 packed=compress(bytes(mem[0x0a00:end]))
 loader=(ROOT/'loader.asm').read_text()
 boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))

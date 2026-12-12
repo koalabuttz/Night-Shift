@@ -1,9 +1,9 @@
 {
-  "id": "footwork",
-  "name": "Footwork",
+  "id": "sweep",
+  "name": "Sweep",
   "sha256": {
-    "d64": "0d730d5be23c8adb50ce61a29286e7d6bee6f033dd56195f680e8ee89ac5f1ee",
-    "prg": "e0e40f486c244e4c816b1d26a17f9e0f3f33d85de6065cda283a52303bd1f606",
-    "html": "c1871cb30149500294dcf1fe0c4aa9f66dc2886ba1a7f1884f25809ec33ab784"
+    "d64": "473ca4081018f7b28a0561c96e57629552295a7d2f7888da8da0afe338f5bd01",
+    "prg": "e12bae21f90d88200209c4c2c00a3560e4afdd145f715430321a23879b3f2095",
+    "html": "d1a51f458afdd0b07ea2e122d80262b4695cfda7721c6a43cef05800f87494bb"
   }
 }

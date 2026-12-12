@@ -12,4 +12,4 @@ def computer():
  return 'const S='+json.dumps({k:s[k] for k in keys})+', C='+json.dumps(c)+", program=Uint8Array.from(atob('"+data+"'),c=>c.charCodeAt(0))\n"+P('core.js').read_text().replace('@CPU@',generate())
 if __name__=='__main__':
  P('runtime.js').write_text(computer()+'\nmodule.exports={S,C,startCity}\n')
- if P('shell.html').exists():P('Night-Shift-Footwork.html').write_text(P('shell.html').read_text().replace('@CORE@',computer()).replace('@PANEL@',P('panel.js').read_text().replace('@TOUR@',P('tour.json').read_text().strip())))
+ if P('shell.html').exists():P('Night-Shift-Sweep.html').write_text(P('shell.html').read_text().replace('@CORE@',computer()).replace('@PANEL@',P('panel.js').read_text().replace('@TOUR@',P('tour.json').read_text().strip())))

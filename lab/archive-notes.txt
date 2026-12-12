@@ -1,16 +1,61 @@
-# Night Shift • Footwork
+# Night Shift • Sweep
 
-[Open the offline player](Night-Shift-Footwork.html) and choose **Start on foot · Sunset crossing**. Wait a beat at the curb. Watch the four people pass, then walk up the street and wave. The turquoise jacket and diagonal strap belong to your driver. Choose New drive in How to play to get back to the coupe.
+[Play offline](Night-Shift-Sweep.html) · [Compare the two renderers](Night-Shift-Sweep-Compare.mp4) · [Watch the full 25 Hz tour](Night-Shift-Sweep.mp4)
 
-[Watch the walking comparison](Night-Shift-Footwork-People.gif) · [View a still](Night-Shift-Footwork-People.png) · [Watch the taxi run with sound](Night-Shift-Footwork.mp4) · [See the simulated CPU cadence](Night-Shift-Footwork.gif)
+Sweep keeps the 40-column street and the sub-character windows, sloping roofs, wet pavement and people from Footwork. It cuts the average geometry cost by **10.6%** across 128 matched views. All 10,704 matched display checks produced the same pixels.
 
-The crossing comparison uses the same inputs in both games. The original Joyride starts at an injected position and time. Footwork starts with FIRE held. The top panels sample the games every other simulation tick. The lower strips advance through the artwork from each game’s sprite memory to show the silhouettes at larger scale. The old game shared two close poses across all headings.
+To feel the steering, start the taxi demo in the browser and touch a driving control as the taxi climbs the ramp. To see the rendering speed under a simulated CPU budget, play the comparison. The browser can draw at 25 Hz and the controls run at 25 ticks per second. Neither rate predicts display speed on a C64.
 
-The taxi demo runs 424 ticks of joystick input. Touch a driving control to take over. Both the MP4 and the web player can display up to 25 renders per second. The MP4 interprets the three sound voices. The separate CPU preview uses simulated interrupt timing.
+## What changed
+
+The [compiler pass](joy/block/sweep.py) runs after the existing Footwork pass. The [generated assembly](joy/block/.build/compiled.asm) is included for inspection. The new routines run in the game itself.
+
+- **Ray traversal.** At a hit, the map cell and step direction identify the exact boundary. Measuring from the camera at that point saves updating two counters on the way through the grid.
+- **Windows.** Two neighboring rays can hit the same face with different directions. The renderer keeps the material and window endpoints, then recomputes range and lens correction. It excludes recessed glass and precomputed visibility hits from this shortcut. A shared plane test drives the roof and curb slopes.
+- **Roof edges.** Three overlapping 80-byte strips hold 40 eight-row edge shapes for each of three common backgrounds. This takes 240 bytes instead of 960. Three patterned backgrounds have dedicated code for their uncommon rows. The general compositor handles the rest.
+- **Wet pavement and walls.** One colour load serves a whole vertical reflection. Short branches enter the appropriate sequence of stores. The compiler checks the branch targets after assembly. The wall routine skips a redundant row under a partial roof and keeps its end marker until the height changes.
+- **Packing.** A [shortest-parse compressor](joy/block/pack.py) picks the least expensive split between literals and matches at build time. The same backwards loader expands the program. The packed PRG fell from 38,752 to 38,522 bytes. The [layout](joy/block/.build/layout.json) leaves 783 bytes across four gaps, with 398 bytes in the largest one.
+
+Footwork’s [pedestrian artwork](joy/block/walkers.py), driving physics, 8,192 resident IDs, saves and stationary-scene cache remain in place. The source folders and raw traces use **play** for Footwork and **joy** for Sweep.
+
+## Measurement
+
+The [stage benchmark](measure.py) boots each disk image and forces a full redraw at each of [128 poses](capacity.py). These CPU counts exclude interrupts and competition for memory with the video chip. Geometry runs from the geometry entry to the road-paint entry. The complete loop also includes setup, road markings, actors and publication of the screen.
+
+| CPU cycles per full view | Footwork | Sweep | Reduction |
+| --- | ---: | ---: | ---: |
+| Geometry, mean | 94,385 | 84,422 | 10.6% |
+| Geometry, 95th percentile | 138,770 | 127,959 | 7.8% |
+| Geometry, largest observed | 142,643 | 131,971 | 7.5% |
+| Complete loop, mean | 148,126 | 136,689 | 7.7% |
+| Complete loop, largest observed | 196,441 | 185,348 | 5.6% |
+
+Every [matched view](proof/poses.csv) used fewer cycles. The [instruction profile](proof/columns.csv) charges each instruction to one address range and checks every sum against the stage timer. Roof edges saved 1,892 cycles per view on average and wet pavement saved 1,797. Together they account for 37% of the geometry savings. A few operations grew more expensive. Window endpoint code added 90 cycles on average, camera setup added 43, and the final screen update outside geometry added 47. Wall rows still take 10,880 cycles per view. They are a good place to look next.
+
+The [fixed-interval drive](proof/fixed-drive.csv) takes one picture every four simulation ticks. All 106 matched RGB hashes agree. One snapshot used the stationary cache. The remaining 105 full renders averaged 152,393 cycles in Footwork and 141,779 in Sweep, a 7.0% reduction. Sweep saved between 8,508 and 13,165 cycles on every full render in this drive.
+
+### Same joystick input, independent render times
+
+The [timed run](timing_irq.py) lets interrupts happen between instructions. It uses 50 interrupts per second, 25 simulation ticks per second, seed $9358 and the same [424-tick input sequence](tour.json) in both games. In 16.96 simulated seconds the patrol makes one arrest in each build.
+
+| Simulated budget per interrupt | Footwork | Sweep |
+| --- | ---: | ---: |
+| 19,700 CPU cycles | 113 redraws · 6.66 Hz | 121 redraws · 7.13 Hz |
+| 17,200 CPU cycles | 95 redraws · 5.60 Hz | 104 redraws · 6.13 Hz |
+
+The [comparison video](Night-Shift-Sweep-Compare.mp4) and [Sweep animation](Night-Shift-Sweep.gif) use the higher budget. Each side in the video holds its last finished view until the next one is ready. The cars can look a little out of step when the two renderers sample the world at different moments. The counters include redraws at rest and repeated images. The [raw timing log](proof/timing.jsonl) includes the most expensive observed loop with interrupts.
+
+These are py65 CPU simulations. Neither allowance models VIC-II bus steals, raster timing, disk latency or a physical SID. Sound in both videos is a synthesis from the tour’s register values. Real C64 speed remains unmeasured. The 12–15 Hz target for sustained full redraws remains open.
+
+## Verification
+
+- [Display checks](streets.js) cover 3,000 randomized views at three times each, 1,280 reversal probes and all 424 taxi ticks. They compare visible glyph bytes and ink, all 40 wall depths, sprite data and the final 320 × 200 RGBA image. [Results](proof/streets.txt) include 4,685 full draws and 6,019 cache hits. This is a sampled regression test against Footwork. Both versions can share an existing visual defect.
+- [Storefront tests](proof/shops.txt) include 22,784 ray comparisons and 896 collision probes against a separate map model. [Packing tests](proof/release.txt) compare 640 small cases with an independent decoder and exhaustive token costs.
+- [CPU parity](proof/parity.txt) covers 40 RGB hashes and a save file. [Resident checks](proof/memory.txt) cover two seeds. [Walking tests](proof/footsteps.txt) check four directions, sprite banks, the ledger and save/load. [Browser checks](proof/browser.txt) and [demo checks](proof/demo.txt) cover mobile controls, takeover and desktop play.
 
 ## Play on a C64
 
-Use a writable copy of [the game disk](Night-Shift-Footwork.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Footwork.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
+Use a writable copy of [the game disk](Night-Shift-Sweep.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Sweep.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
 
 | Action | C64 | Offline player |
 | --- | --- | --- |
@@ -43,7 +88,7 @@ The rear view of the controlled vehicle gets a model-specific roof, lamp or spoi
 
 The resident compiler keeps one quarter of the original departure slots. Each of 8,192 people retains their stable identity and one greeting bit. Nearby walkers step aside from the player’s moving car when the destination is clear. This is a local reaction. They resume their timetable after the car passes. The ledger shows hexadecimal ID, route, coordinates, slot, profile byte, travel preference and memory. Preference is descriptive. Residents still travel on foot.
 
-Eight hardware sprites cover the entire scene. The detailed car can take four. Ordinary vehicles use a pair, people and props use one each. The player and patrol take priority. Busy views can omit or overlap people and props. The new dashboard also takes five character shapes from the sky dictionary.
+Eight hardware sprites cover the entire scene. The detailed car can take four. Ordinary vehicles use a pair, people and props use one each. The player and patrol take priority. Busy views can omit or overlap people and props. The dashboard also takes five character shapes from the sky dictionary.
 
 ## Persistence
 
@@ -53,51 +98,14 @@ A hundred-byte header holds player, clock, seed, greeting, fleet, damage, broken
 
 In the browser, Save stores those sequential byte streams in local storage where available. Save with the page open, then use Backup under How to play to export a JSON copy. Open backup reads into the current tab. Save again to keep an imported game. New drive changes the city seed and resets the active session. It leaves the save slots available. This is an offline HTML file. Open it in a browser with JavaScript enabled. It needs no network and no model.
 
-## What changed
-
-[Walkers](joy/block/walkers.py) draws the silhouettes at each scale. In close range each resident has a four-phase walk facing the camera, facing away, walking left or walking right. A commuter’s route leg, direction of travel and camera angle choose the view. Actual progress along the route sets the footfall. Mid-distance figures use two poses per silhouette, with the same view for front and rear. The farthest figures share two poses. Four additional poses belong to the driver. These 28 poses use one hardware sprite per person.
-
-[Footwork](joy/block/footwork.py) runs after the vehicle and population passes of the street compiler. It reclaims the BASIC bootstrap area for temporary runtime data. The actor state fits at $0800, with sign and car scratch from $0900. Staging the next screen’s colours at $0400 frees $5800–$5BFF for close pedestrians. The player occupies $5200–$52FF. Small pedestrians use $6500–$66FF and the street furniture follows at $6700. The ledger and disk routines can borrow the colour staging page while the game is paused.
-
-Adjacent wall hits can share projection work when distance, side, material and lens gain match. The renderer rebuilds the local slope and curb derivatives. The compiler folds two step signs into unused bits of the Y magnitude table, freeing 512 bytes. It connects several inner routines directly to reduce call overhead across the 40 columns.
-
-When pose, speed, ride and wear stay the same, the engine can leave the street and both screen buffers alone. It runs the actor pass, publishes the sprites and relights visible neon letters. A chase, a stall, a change in the camera inputs, or returning from the ledger or disk forces full rendering. The lighting pass checks the current glyph in case the bridge covered a letter. Physics and city time keep running independently.
-
-## Performance
-
-The comparison programs are the previous Joyride disk in the **play** directory and Footwork in **joy**. The PRG grew from 37,654 to 38,752 bytes. Both use the stock memory map.
-
-| Matched CPU workload | Joyride | Footwork | Reduction |
-| --- | ---: | ---: | ---: |
-| 128 distinct view probes, average main-loop cycles | 154,146 | 148,166 | 3.9% |
-| Parked in the coupe, 75 samples | 152,073 | 18,045 | 88.1% |
-| Fixed viewpoint on foot, 75 samples | 129,045 | 17,957 | 86.1% |
-
-Each stationary series includes the first full render. [Matched scenes](proof/comparison.csv) include advances in city time. [Stage timings](proof/measure.txt) force a cache miss on each probe, so the setup cost differs slightly. The largest remaining cost is drawing the street, averaging 94,385 cycles for geometry alone.
-
-| Taxi drive over 16.96 simulated seconds | Joyride | Footwork |
-| --- | ---: | ---: |
-| 19,700 cycles per interrupt | 99 frames · 5.84 Hz | 113 frames · 6.66 Hz |
-| 17,200 cycles per interrupt | 86 frames · 5.07 Hz | 95 frames · 5.60 Hz |
-
-[The interrupt test](timing_irq.py) uses py65, 50 interrupt requests per simulated second and 25 simulation ticks per second. The two CPU allowances give a sensitivity check. They do not simulate the VIC-II bus, raster contention, real SID or disk latency. The totals include pauses, where actors can refresh without a street redraw. They are unsuitable as a guarantee of sustained driving speed. The 12–15 Hz full-render target remains open. The [trace](proof/timing.jsonl) includes peak frame costs and interrupt counts in cycles.
-
-The offline player uses a separate optimization for converting VIC memory into canvas pixels. A 4,096-entry table expands colour and character-byte pairs. [The host benchmark](proof/speed.json) alternates old and new decoders over the same program, verifies all 424 frames and times just the pixel conversion. Host timing varies by machine.
-
-## Verification
-
-- [Street checks](streets.js) compare 1,800 sampled camera states at three times each. All 5,400 street images matched by displayed character bits and colour. Wall depths, sprite placement, vehicle and prop art matched as well. Pedestrian art intentionally changes.
-- [Walking checks](proof/footsteps.txt) cover FIRE at boot, all four orientations, the stopped and moving player, and redraws on return from the ledger and disk. [Input checks](proof/demo.txt) cover the touch shortcuts and taxi takeover.
-- [CPU parity](proof/parity.txt) covers 40 RGB frame hashes plus save data. [Resident checks](proof/memory.txt) cover all 8,192 identities under two seeds. [Simulation checks](proof/fuzz.txt) use 12,000 control ticks. [Storefront checks](proof/shops.txt) include 22,784 ray comparisons and 896 collision probes.
-
 ## Rebuild
 
 Use Python 3.12 and Node.js 24. From this directory run the following commands.
 
 ```sh
 python3 -m pip install -r requirements-measured.txt
-./build-all.sh
-./verify-all.sh
+sh build-all.sh
+sh verify-all.sh
 ```
 
-The build checks the two disks, the PRG and the offline player against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the MP4 with ffmpeg. Comparison captions use DejaVu Sans Mono Bold. The platform-independent game itself needs none of these build tools at runtime.
+The build checks the two disks, the PRG and the offline player against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the videos with ffmpeg. The comparison uses DejaVu Sans and DejaVu Sans Mono from /usr/share/fonts/truetype/dejavu. A default test run writes two temporary raw frame files for that comparison. The platform-independent game itself needs none of these build tools at runtime.

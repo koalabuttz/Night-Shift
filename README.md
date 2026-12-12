@@ -1,7 +1,7 @@
-# Night Shift · Footwork
+# Night Shift · Sweep
 
-**Build 15 · footwork**  
-Animate pedestrians and refine their silhouettes.
+**Build 16 · sweep**  
+Specialize the street geometry renderer.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).
