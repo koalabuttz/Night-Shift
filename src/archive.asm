@@ -498,9 +498,9 @@ getvalue:
 afterbyte:
  ldx savedcount
  rts
-filemagic: .byte 78,83,67,1
+filemagic: .byte 78,83,67,2
 scratchname: .byte 83
-filename: .byte 48,58,78,83,67,73,84,73,90,69,78
+filename: .byte 48,58,78,83,67,73,84,89,49,54,75
 fileletter: .byte 65
 .byte 44,83,44
 filetype: .byte 82

@@ -11,6 +11,8 @@ clearlocals:
  bpl clearlocals
  lda #6
  sta districtN
+ lda #1
+ sta density
  lda $dc04
  eor #$58
  sta seedL

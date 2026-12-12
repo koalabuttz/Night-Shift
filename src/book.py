@@ -1,5 +1,5 @@
 def page():
-    rows={1:'NIGHT SHIFT    /    32768 RESIDENTS',
+    rows={1:'NIGHT SHIFT    /    16384 RESIDENTS',
           3:'SEED        CLOCK        MET',
           5:'  ID     RT   X  Y    SLOT  MO  GO   MET',
           15:'> NEAREST    * REMEMBERS YOU',
