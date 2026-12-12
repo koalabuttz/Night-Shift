@@ -31,11 +31,11 @@ def atlas(build):
 if __name__=='__main__':
     root=Path(sys.argv[1] if len(sys.argv)>1 else 'exports')
     root.mkdir(parents=True,exist_ok=True)
-    names=['prism','fine']
+    names=['avenue','fine']
     a,b=[list(csv.DictReader(open(Path('frames')/k/'drive.csv'))) for k in names]
     assert len(a)==len(b)==122
     assert all(all(x[k]==y[k] for k in x if k!='cycles') for x,y in zip(a,b))
     with ProcessPoolExecutor(2) as ex:
         data=list(ex.map(atlas,names))
     html=Path('viewer.template').read_text().replace('/*DATA*/',json.dumps(data))
-    (root/'Night-Shift-Avenue.html').write_text(html)
+    (root/'Night-Shift-North-Quay.html').write_text(html)

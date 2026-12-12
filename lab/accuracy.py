@@ -16,14 +16,14 @@ def error(r,w):
     got=height(r,'curbrow','curbcut') if w else height(r,'bot','basecut')
     return abs(got-exact),exact
 if __name__=='__main__':
-    a,b=[load(k,'projections') for k in ['prism','fine']]
+    a,b=[load(k,'projections') for k in ['avenue','fine']]
     assert len(a)==len(b)==122*40
     for x,y in zip(a,b):
         assert all(x[k]==y[k] for k in ('angle','column','eye','wallgap','side','mat'))
         assert height(y,'bot','basecut')<=height(y,'curbrow','curbcut')
     for which in ['Wall base', 'Curb']:
         print(which,'against each build’s target plane, measured before graphics and occlusion')
-        for k,rows,w in [('Prism',a,2.4),('Avenue',b,2)]:
+        for k,rows,w in [('Avenue',a,2),('North Quay',b,2)]:
             values=[error(r,0 if which=='Wall base' else (6 if r['mat']==6 else w)) for r in rows if r['mat']<7]
             visible=sorted(err for err,exact in values if exact<200)
             print(k, len(visible),'visible central samples, MAE',round(mean(visible),3),'px, P95',round(visible[ceil(.95*len(visible))-1],3),'px')

@@ -152,7 +152,10 @@ def merge(rows, start, end, limit):
 def emit(T,D,src,capacity=160):
     groups=ordered_sets(T)
     rows=extract(groups)
-    # Merge only if all originally visible marks stay available and the
+    # Guardrail lamps are part of the rail pass now.
+    omit=mask([j for j,v in enumerate(T["pstyle"]) if v==2])
+    rows={k:(n&~omit,a&~omit,w) for k,(n,a,w) in rows.items()}
+    # Merge only if all remaining visible marks stay available and the
     # new list is legal for every contributing v5 region and quadrant.
     pool=merge(rows,0,120,capacity)
     assert len(pool)<=capacity

@@ -1,8 +1,8 @@
 {
-  "id": "avenue",
-  "name": "Avenue",
+  "id": "north-quay",
+  "name": "North Quay",
   "sha256": {
-    "d64": "262ce3b41fcb96aa492d7db897a489c53d0f0717ba304c732aee3e65af0f0586",
-    "prg": "032c84fbf3c4f8443605df8bdacd016266052ce58d342921ef08896f2ede9920"
+    "d64": "6da69ff6c1eb260b396cf2296d9445d00502991fee56467769a795610ea9e3bc",
+    "prg": "e3ec939e7b606fcecca61f7956d4243ae2b9b098e3ac64a483db17077a073c38"
   }
 }

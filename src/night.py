@@ -42,7 +42,7 @@ def install_art(T):
         assert len(tile)==8
         glyphs[8*n:8*n+8]=tile
         return n
-    claimed={}
+    claimed={bytes(glyphs[k*8:k*8+8]):k for k in range(1,36) if k not in (29,30)}
     def take(rows):
         if isinstance(rows,str):rows=rows.split()
         tile=bytes(int(r,4) for r in rows) if isinstance(rows[0],str) else pack_tile(rows)
@@ -55,12 +55,8 @@ def install_art(T):
     T['revealchars']=bytes([take('0010 0010 0010 0010 0010 0010 0010 0010')])*16
     setcode(29,'0000 0000 1000 0330 0000 1100 0000 0000')
     setcode(30,'0000 1100 0000 0002 0000 0333 0000 0000')
-    setcode(59,'3333 1111 2000 1200 0120 0012 1111 0000')
-    setcode(60,'3333 1111 0120 0012 2000 1200 1111 0000')
     setcode(80,'0000 0000 0000 0000 0000 1000 0000 0000')
-    setcode(90,'1111 0000 0000 0000 0000 0000 0010 0000')
     setcode(84,'0000 0000 0100 0000 0000 0000 0000 0000')
-    setcode(88,'1111 1331 1331 1331 0000 0000 0000 0000')
     # Centerlines use eight independent bits in a character.
     def hires(tile):
         return [[(v>>q)&3 for q in (6,4,2,0)] for v in tile]
@@ -79,6 +75,25 @@ def install_art(T):
     compile_signs(T,codes,glyphs,take)
     from light import lamps
     lamps(T,take)
+    # Connect the two heights at the edges of a character. A steep
+    # segment may straddle a row boundary, requiring a second tile.
+    upper=[];lower=[];foot=[]
+    for delta in (-2,-1,0,1,2):
+        for parity in range(2):
+            l=parity+max(-delta,0)
+            r=parity+max(delta,0)
+            line=[l*4+delta*(x+.5) for x in range(4)]
+            def segment(v):
+                return take([[0 if v+y<edge-1 else 3 if v+y<edge+1 else 1 for edge in line] for y in range(8)])
+            upper.append(segment(0))
+            lower.append(segment(8) if max(l,r)>2 else 0)
+            foot.append(4*(delta+2)+(l+r)%4)
+    T['railtop']=bytes(upper)
+    T['railjoin']=bytes(lower)
+    T['railheel']=bytes(foot)
+    T['railshift']=bytes([1 if i in (1,9) else 0 for i in range(10)])
+    # Old concrete, reflector and deck seam slots return to the panorama.
+    codes.extend([60,88,90])
     print('Tiles available for sky',len(codes))
     sky(T,glyphs,codes)
     # The all-ink cell in the disk of the sun needs its own index so it
@@ -182,6 +197,7 @@ def asphalt(T,take):
         '0000 0000 0030 0000 0000 0333 0000 0000',
         '0000 0000 3330 0000 0300 0000 0000 0030',
         '0000 0333 0000 0000 0000 3330 0000 0000']]
+    T['qglints']=bytes(ripples[i] for i in [4,3,5])
     T['decklight']=bytes([7,21,18,2,11,30,4,25])
     T['wetdeck']=bytes(ripples[rng.choice((0,0,0,1,1,2,2,3))] for i in range(32))
     T['wetrow']=bytes(min(4,max(0,r-10))*16 for r in range(25))

@@ -710,7 +710,6 @@ geometry:
  jsr clearview
  lda #255
  sta prevside
- sta lastdeck
  sta prioraxis
  ldx camcell
  lda openindex,x
@@ -2972,10 +2971,6 @@ deck:
  bmi deckskip
 deckeast:
  lda camx
- cmp #28
- bcc deckskip
- cmp #105
- bcs deckskip
  cmp #83
  bcc deckwest
  lda stepx
@@ -2988,162 +2983,4 @@ deckwest:
  bmi deckskip
  bpl deckstart
 deckskip:rts
-deckstart:
- lda rayang
- lsr
- lsr
- cmp lastdeck
- beq deckresume
- sta lastdeck
- tax
- lda fxlo,x
- sta fpx
- lda fxhi,x
- sta fpx+1
- lda fylo,x
- sta fpy
- lda fyhi,x
- sta fpy+1
- lda #0
- sta deckcount
- lda #25
- sta floorlim
- lda #1
- sta fidx
-deckresume:
- ldy fidx
- cpy #16
- bcc deckslice
- jmp deckpaint
-deckslice:
- lda fdist,y
- cmp rawdist
- bcc newsample
- jmp deckpaint
-newsample:
- lda (fpx),y
- clc
- adc camx
- sta fxworld
- lda (fpy),y
- clc
- adc camy
- sta fyworld
- cmp #88
- bcc outsidep
- cmp #112
- bcs outsidep
- ldx fxworld
- cpx #48
- bcc outsidep
- cpx #83
- bcs outsidep
- lda ramp,x
- sta floorz
- lda #1
- sta floorflag
- lda fyworld
- cmp #92
- bcc barrier
- cmp #108
- bcc slicey
-barrier:
- inc floorflag
- inc floorz
- jmp slicey
-outsidep:
- lda #0
- sta floorflag
- sta floorz
-slicey:
- lda eye
- sec
- sbc floorz
- clc
- adc #5
- asl
- asl
- asl
- asl
- ora fidx
- tax
- lda groundrow,x
-filldeck:
- cmp floorlim
- bcs pastslice
- sta deckrow
- lda floorflag
- beq updatedeck
- cmp #2
- bne plainroad
- lda fxworld
- and #4
- lsr
- lsr
- clc
- adc #59
- jmp plaindeck
-plainroad:
- lda fxworld
- and #7
- cmp #2
- lda #80
- bcs plaindeck
- lda #90
-plaindeck:
- ldx deckcount
- sta stripglyph,x
- lda deckrow
- sta striptop,x
- lda floorlim
- sta stripend,x
- ldy fidx
- lda fdist,y
- sta stripdepth,x
- inc deckcount
-updatedeck:
- lda deckrow
- sta floorlim
-pastslice:
- inc fidx
- inc fidx
- ldy fidx
- cpy #16
- bcs deckpaint
- jmp deckslice
-deckpaint:
- lda #0
- sta stripidx
-nextstrip:
- ldy stripidx
- cpy deckcount
- bcs deckno
- lda stripdepth,y
- cmp rawdist
- bcs deckno
- lda stripglyph,y
- sta floorstyle
- lda stripend,y
- sta striplimit
- ldx striptop,y
-deckfill:
- lda rowlo,x
- sta destptr
- lda rowhi,x
- sta destptr+1
- ldy column
- lda floorstyle
- sta (destptr),y
- lda destptr+1
- and #3
- ora #$58
- sta destptr+1
- lda #8
- sta (destptr),y
- inx
- cpx striplimit
- bcc deckfill
- inc stripidx
- jmp nextstrip
-deckno:rts
-
+@quay

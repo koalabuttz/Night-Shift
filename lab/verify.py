@@ -1,4 +1,4 @@
-"""Two independent checks on what reaches the screen in the Prism build."""
+"""Two independent checks on what reaches the screen in the North Quay build."""
 from preview import Build,VIEWS
 
 def roof(b):

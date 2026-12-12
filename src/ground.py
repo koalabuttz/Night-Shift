@@ -39,7 +39,7 @@ def emit(src,T,D,ptr):
     ptr['jointhi']=('joints',[128*i for i in range(4)],8)
     T['jointlo']=T['jointhi']=bytes(4)
     i=src.index(' ldx eye\n lda elevlo,x')
-    j=src.index(' lda eye\n sec\n sbc #1',i)
+    j=src.index(' lda xnorm+1\n sta qreadx+1',i)
     src=src[:i]+''' ldx eye
  lda logheight+12,x
  sta groundlog
@@ -82,6 +82,8 @@ positiveview:
     j=src.index(' jsr drawcolumn',i)
     src=src[:i]+''' jsr projectface
  ldx column
+ lda #255
+ sta qclip,x
  lda curbrow
  sta lanefloor,x
  lda bot

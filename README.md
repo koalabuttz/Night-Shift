@@ -1,7 +1,7 @@
-# Night Shift · Avenue
+# Night Shift · North Quay
 
-**Build 10 · avenue**  
-Separate the roadway, curbs and sidewalks.
+**Build 11 · north-quay**  
+Clarify the bridge crest and its rails.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

@@ -86,7 +86,8 @@ src=roads.emit(T,D,src)
 T.pop('pointlist')
 T.pop('pointoffs')
 src=streetc.visibility(T,D,src)
-src=streetc.raster(T,D,src)
+from quay import emit as span
+src=span(T,D,src)
 src=streetc.compositor(T,D,src)
 src=streetc.profiles(T,D,src)
 src=streetc.cameras(T,D,src)
@@ -99,6 +100,8 @@ import light
 src=light.cast(src,T,D)
 import stripe
 src=stripe.emit(src,D)
+from quay import finish
+src=finish(src)
 import ground
 src=ground.emit(src,T,D,pointers)
 src=streetc.flip(src)

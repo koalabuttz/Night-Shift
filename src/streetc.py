@@ -1,19 +1,5 @@
 """Partial evaluator for Night Shift's v5 map and North Quay terrain."""
-from dataclasses import dataclass
 import re
-@dataclass(frozen=True)
-class Deck:
-    x0:int=48
-    x1:int=83
-    y0:int=88
-    y1:int=112
-    rail:int=4
-    def sample(self,x,y,z):
-        if not (self.x0<=x<self.x1 and self.y0<=y<self.y1):
-            return 0,0
-        if y<self.y0+self.rail or y>=self.y1-self.rail:
-            return z[x]+1,59+(x//4)%2
-        return z[x],(90 if x%8<2 else 80)
 
 def compact(words):
     # Every nonidentical four-sector word must occur as a contiguous slice.
@@ -55,76 +41,6 @@ def visibility(T,D,src):
     # for the unmodified independent single-ray test.
     src=src.replace('nextcol:\n','nextcol:\n'+'\n'.join(setup)+'\n')
     return src[:src.index(' lda vclo,x')]+' lda vis,x\n'+src[src.index(' beq walkray'):]
-
-def raster(T,D,src):
-    # At build time the terrain is a complete table of (height, glyph).
-    # Two x coordinates are interchangeable if they have the same profile
-    # across *all* y. Ditto for y. Emit the product of those equivalence classes.
-    deck=Deck()
-    z=T['ramp']
-    a=[[deck.sample(x,y,z) for x in range(256)] for y in range(256)]
-    def factor(lines):
-        unique={}
-        for i,line in enumerate(lines):
-            unique.setdefault(tuple(line),i)
-        return [list(unique).index(tuple(line)) for line in lines],list(unique.values())
-    xs,xc=factor(list(zip(*a)))
-    ys,yc=factor(a)
-    pitch=1<<(len(xc)-1).bit_length()
-    assert pitch*len(yc)<=256
-    T['mapX']=bytes(xs); T['mapY']=bytes(y*pitch for y in ys)
-    table=[(0,0)]*(pitch*len(yc))
-    for j,y in enumerate(yc):
-        for i,x in enumerate(xc):
-            table[j*pitch+i]=a[y][x]
-    assert all(table[T['mapX'][x]|T['mapY'][y]]==a[y][x] for y in range(256) for x in range(256))
-    print('Terrain compiler:',len(xc),'x classes,',len(yc),'y classes,',len(table),'slots, all 65536 addresses checked')
-    T['mapGlyph']=bytes(g for h,g in table)
-    T['mapBias']=bytes((6-h)*8 for h,g in table)
-    fx,fy=T.pop('floorx'),T.pop('floory')
-    dist=T.pop('fdist')[1::2]
-    assert len(dist)==8 and list(dist)==sorted(set(dist)) and max(dist)<127
-    T['thresholds']=bytes([d+1 for d in dist]+[255])
-    raw=T.pop('groundrow')
-    T['rowSteps']=raw[1::2]
-    for i in range(8):
-        table=fx[1+i*2::16]+fx[1+i*2::16][:16]
-        assert table[16:]==fy[1+i*2::16]
-        T[f'delta{i}']=table
-    # Reuse foreground scratch only during the geometry pass.
-    D.update(dtop=0x90,dlength=0x98,ddepth=0xa0,dglyph=0xa8,dcount=0x2e,dindex=0x2f)
-    code=['deckstart:','lda rayang','lsr','lsr','tay','cmp lastdeck','beq dresume',
-          'sta lastdeck','lda #0','sta dcount','lda #25','sta floorlim','jmp probe0',
-          'dresume:','ldx fidx','lda rawdist','cmp thresholds,x','bcs djump','jmp deckpaint',
-          'djump:','lda probelo,x','sta tabptr','lda probehi,x','sta tabptr+1','jmp (tabptr)',
-          'probelo: .byte '+','.join(f'<run{i}' for i in range(8)),
-          'probehi: .byte '+','.join(f'>run{i}' for i in range(8))]
-    for i,d in enumerate(dist):
-        code+=[f'probe{i}:','lda rawdist',f'cmp #{d+1}',f'bcs run{i}',f'ldx #{i}','jmp dstop',
-              f'run{i}:',f'lda delta{i},y','clc','adc camx','tax','lda mapX,x','sta fxworld',
-              f'lda delta{i}+16,y','clc','adc camy','tax','lda mapY,x','ora fxworld','tax',
-              'stx fxworld','lda mapBias,x','clc','adc camfloor','tax',f'lda rowSteps+{i},x',
-              'cmp floorlim',f'bcs pass{i}','sta deckrow','ldx fxworld','lda mapGlyph,x',f'beq update{i}',
-              'ldx dcount','sta dglyph,x',f'lda #{d}','sta ddepth,x','lda deckrow','sta dtop,x',
-              'lda floorlim','sec','sbc deckrow','sta dlength,x','inc dcount',
-              f'update{i}:','lda deckrow','sta floorlim',f'pass{i}:']
-    code+=['ldx #8','dstop:','stx fidx','deckpaint:','ldy #0','dnext:','cpy dcount','bcs dfinish',
-           'lda ddepth,y','cmp rawdist','bcs dfinish','ldx dtop,y','lda dll,x','sta drun+1',
-           'lda dlh,x','sta drun+2','lda dglyph,y','cmp #80','bne deckink',
-           'lda column','and #7','tax','lda decklight,x','clc','adc dtop,y','adc camx','and #31','tax',
-           'lda wetdeck,x','deckink:','sta floorstyle','lda dlength,y','iny','sty dindex',
-           'tay','ldx column','lda floorstyle','drun: jmp $ffff','dfinish: rts',
-           'dll: .byte '+','.join(f'<drow{j}' for j in range(25)),
-           'dlh: .byte '+','.join(f'>drow{j}' for j in range(25))]
-    for j in range(25):
-        code += [f'drow{j}:',f'sta ${0x4400+j*40:04x},x','lda #11',f'sta ${0x5800+j*40:04x},x','dey',f'beq dout{j//8}','lda floorstyle']
-        if j%8==7 or j==24:
-            code += ['jmp dcontinue'+str(j//8),f'dout{j//8}:','ldy dindex','jmp dnext',f'dcontinue{j//8}:']
-    code+=['rts']
-    # Row projection table is biased by five. mapBias uses six so that
-    # projection from eyes 3..9 never wraps in an unsigned table offset.
-    src=src.replace('geometry:\n','geometry:\n lda eye\n sec\n sbc #1\n asl\n asl\n asl\n sta camfloor\n')
-    return src[:src.index('deckstart:')]+'\n'.join(code)+'\n'
 
 def flip(src):
     # The four high bytes to install are shared by all stores to each page.

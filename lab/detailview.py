@@ -1,42 +1,27 @@
-"""Compare nearest-neighbor crops of matching frames. No filters, retouching or color remapping."""
+"""Reconstruct the same view from both disks and check every dot after scaling."""
+import csv, os, sys
 from pathlib import Path
-from sys import argv
-from PIL import Image, ImageDraw, ImageFont
-import os
-root=Path(argv[1] if len(argv)>1 else 'exports')
-root.mkdir(parents=True,exist_ok=True)
-fontdir=Path(os.environ.get('FONTDIR','/usr/share/fonts/truetype/dejavu'))
-def font(n,bold=False):
-    return ImageFont.truetype(str(fontdir/('DejaVuSansMono'+('-Bold' if bold else '')+'.ttf')),n)
-h=font(32,True)
-normal=font(21)
-sub=font(20,True)
-rows=[(0,0,82,93,'01','Hotel sidewalk'),(0,190,112,88,'02','Lane paint and reflections'),(20,0,77,100,'03','Approaching the crossing')]
-scale=5
-w=120*scale
-space=24
-bg='#10101b'
-fg='#f1edf9'
-muted='#c3bdd8'
-pink='#ee92b0'
-aqua='#75cec8'
-img=Image.new('RGB',(2*w+3*space,110+sum(66+scale*q[3] for q in rows)+64),bg)
-draw=ImageDraw.Draw(img)
-for j,(title,tag,tone) in enumerate([('PRISM','BEFORE','#a5b2d6'),('AVENUE','AFTER',aqua)]):
-    x=space+j*(space+w)
-    draw.text((x,53),title,font=h,fill=fg,anchor='lm')
-    draw.text((x+w,53),tag,font=normal,fill=tone,anchor='rm')
-    draw.line([x,92,x+w-1,92],fill=tone,width=4)
-y=104
-for fr,u,v,n,idx,label in rows:
-    draw.text((space,y+31),idx,font=sub,fill=pink,anchor='lm')
-    draw.text((space+48,y+30),label,font=normal,fill=fg,anchor='lm')
-    draw.text((img.width-space,y+30),f'FRAME {fr+1:03d}',font=normal,fill=muted,anchor='rm')
-    y+=62
-    for j,name in enumerate(['prism','fine']):
-        crop=Image.open(Path('frames')/name/f'{fr:03d}.png').crop((u,v,u+120,v+n))
-        img.paste(crop.resize((w,n*scale),Image.Resampling.NEAREST),(space+j*(space+w),y))
-    y+=n*scale+4
-draw.text((space,y+30),'NIGHT SHIFT   /   COMMODORE 64',font=normal,fill=muted,anchor='lm')
-draw.text((img.width-space,y+30),'MATCHED CROPS   /   5×',font=normal,fill=aqua,anchor='rm')
-img.save(root/'Night-Shift-Avenue-Detail.png')
+from PIL import Image, ImageFont, ImageDraw
+out=Path(sys.argv[1] if len(sys.argv)>1 else 'exports')
+out.mkdir(exist_ok=True,parents=True)
+h=66
+plate=Image.new('RGB',(960,2*(600+h)),'#100f1e')
+d=ImageDraw.Draw(plate)
+fonts=Path(os.environ.get('FONTDIR','/usr/share/fonts/truetype/dejavu'))
+title=ImageFont.truetype(str(fonts/'DejaVuSansMono-Bold.ttf'),28)
+light=ImageFont.truetype(str(fonts/'DejaVuSansMono.ttf'),23)
+pose=[]
+for j,(name,build,stage,ink) in enumerate([('avenue','AVENUE','BEFORE','#c6bad8'),('fine','NORTH QUAY','AFTER','#82e3db')]):
+    path=Path('frames')/name
+    r=list(csv.DictReader((path/'drive.csv').open()))[40]
+    pose.append({k:v for k,v in r.items() if k!='cycles'})
+    y=j*(h+600)
+    d.rectangle((24,y+21,33,y+43),fill=ink)
+    d.text((52,y+h//2),build,fill='#fffaff',font=title,anchor='lm')
+    d.text((936,y+h//2),stage,fill=ink,font=light,anchor='rm')
+    frame=Image.open(path/'040.png').convert('RGB')
+    plate.paste(frame.resize((960,600),Image.Resampling.NEAREST),(0,y+h))
+    assert plate.crop((0,y+h,960,y+h+600)).resize((320,200),Image.Resampling.NEAREST).tobytes()==frame.tobytes()
+assert pose[0]==pose[1]
+plate.save(out/'Night-Shift-North-Quay-Detail.png')
+print('Verified both captures at sample 41 / 122',pose[0])

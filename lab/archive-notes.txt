@@ -1,68 +1,65 @@
-# Night Shift  /  Avenue
+# Night Shift  /  North Quay
 
-A Commodore 64 experiment from WYŁOM Research. Avenue revisits the same city as Prism and asks how clearly the driver can read the street. Look at the pavement outside the hotel, the lane stripe to the right of the car and the approach to the first crossing.
+The road rises to a short, flat crest before dropping back to street level. In Avenue, the same striped tile filled the height of the rail on both sides. On the climb, the strongest lines in the scene ran across the screen. North Quay follows the grade with cyan edges, violet shadows and warm lamps. The road still occupies the same place in the city.
 
-![Prism and Avenue at the same camera position](results/comparison.png)
+![The two builds at drive sample 41](Night-Shift-North-Quay-Detail.png)
 
-## Play or compare
+## Play
 
-Mount [the Avenue disk](fine/output/game/night-shift-v5.d64) in device 8. Enter `LOAD"*",8,1` and then `RUN`. Use a joystick in port 2. Up accelerates, down brakes or reverses and left and right steer. Fire leaves the car or lets you get back in nearby. The program on disk is called `NIGHT SHIFT`. The C64 runs the renderer locally.
+Mount [Night-Shift-North-Quay.d64](Night-Shift-North-Quay.d64) as device 8. Type `LOAD"*",8,1` and then `RUN`. The [standalone PRG](Night-Shift-North-Quay.prg) contains the same program. Use a joystick in port 2. Up accelerates, down brakes or reverses, and left and right steer. Fire gets you out of the car or back in when you are close. Drive straight from the starting position, then turn left onto the raised road.
 
-Open [Night-Shift-Avenue.html](Night-Shift-Avenue.html) in a browser to explore the recorded drive offline. Pick **Curb** or **Dashes**, then **Split** to drag the comparison line. Switch to either build to pan while zoomed in. A, B and S select Prism, Avenue and Split. The arrow keys step through the samples. **Headlights** swaps the drive for 21 steering angles at a fixed camera position.
+## Inspect the crossing
 
-[The enlarged crops](Night-Shift-Avenue-Detail.png) preserve each pixel in the reconstructed frames. The HTML, GIF and video previews use fixed playback timing. No frame interpolation or finishing effects are applied to the scene.
+Open [the offline viewer](Night-Shift-North-Quay.html). **Ramp** opens at sample 41 of 122. Choose **Split** and drag the divider. Press **Play** to loop samples 32–57. **Drive** plays the full route. The left and right arrow keys step by one sample. A, B and S select Avenue, North Quay and Split. **Headlights** holds the camera still while steering changes.
 
-## How it works
+The comparison uses the same joystick sequence and simulation ticks in both builds. [Frame 41](results/paired.txt) has the car at (74, 100), the camera at (84, 102), heading 188 and eye height 6. The captures decode the VIC bank, colors and sprite registers from completed native loops. Playback uses fixed sample durations. A real display can show different colors, timing and raster artifacts.
 
-**Two projected edges.** Prism estimated the curb by shortening the wall distance on the viewing ray. [ground.py](fine/block/ground.py) moves the wall plane toward the road instead. Given the screen-column projection factor R for that wall normal, eye height e, perpendicular gap d and sidewalk width w, the wall meets the ground at 76 + eR/d and the curb at 76 + eR/(d − w). The compiler shares the existing roof projection tables, so the 6510 can add and subtract logarithms and look up the projected rise. It no longer needs the previous elevation table. Wall hits, sprite depth and collision geometry stay independent of the artwork.
+## How the crossing works
 
-**Paving.** I chose a two-unit sidewalk along ordinary walls, with six units at the recessed shop. Prism targeted about 2.4 units on a regular street. The visible ground uses angled base tiles, a coral rim and a violet curb face. [edges.py](fine/block/edges.py) generates forms that can extend into both adjacent character rows. The joins in the pavement follow a repeating four-unit interval along the dominant street axis. At oblique angles they can shift or disappear as the samples fall between tiles.
+- [quay.asm](fine/block/quay.asm) intersects each eligible ray with the inside faces at Y = 92 and 108. [quay.py](fine/block/quay.py) supplies the lookup tables and generates the row stores for asphalt. The renderer shares the projection tables already used by the roofs and sidewalk. It tests the street walls and the crest before filling the road so distant storefronts disappear beneath it.
+- The rendered grade has a west slope from X = 48 to 63, a flat summit to 67 and an east slope down to 82. The projection uses thirds of a world unit. Along either slope, the change in height times the perspective scale simplifies to a third of the horizontal ray component. This avoids snapping the elevation to the nearest whole map coordinate. Player and camera movement retain the original integer height field.
+- [night.py](fine/block/night.py) generates a small set of rail segments. Each edge passes its last height to the next column. The heights fall on four-pixel intervals, with up to eight pixels of change across a character. The lower rim shares the existing curb tiles. Crossings of ten-unit intervals in world X trigger the lamps. Their reflections reuse the wet asphalt characters.
+- [roads.py](fine/block/roads.py) omits the old square reflectors. Each lane dash samples its own two elevations. For nearby oblique views of this road, the renderer uses the rotation tables at double or quadruple scale to preserve fractional sideways movement before projecting onto the screen.
 
-**Paint.** [stripe.py](fine/block/stripe.py) projects the two ends of a nearby three-unit dash. An integer line routine writes individual dots into a private 192-byte buffer. Characters 192–215 become the occupied pieces of that line at presentation time. Characters 216–255 remain available for the roofs. Long horizontal cross-street strokes share four patterns. A slanted stroke can visit at most one more cell than the sum of its row and column changes. If that conservative bound exceeds the remaining slots, the engine uses a compact mark before it starts drawing the stroke. Distant or partly offscreen marks can also use a short stamp. Some changes in length are visible in tight turns.
+## What it costs
 
-**Contrast.** [night.py](fine/block/night.py) concentrates broken reflections into narrow patches below window bays. The road has more uninterrupted black between them. Similar partial window widths now share tiles, and the panorama uses a smaller pattern dictionary. This leaves space for the new markings within a single 256-character set. The view still has 40 wall rays. The lane painter uses the 320-dot horizontal grid and the curb uses multicolor samples.
-
-## Results
-
-| Nominal cycles per main loop | Stock v5 | Prism | Avenue |
+| Nominal CPU cycles per loop | Avenue | North Quay | Change |
 | --- | ---: | ---: | ---: |
-| Mean | 141,664.5 | 141,090.9 | 151,566.8 |
-| 95th percentile | 182,125 | 166,241 | 178,110 |
-| Largest sample | 189,639 | 173,947 | 187,321 |
+| Sample 41 | 173,542 | 179,859 | +3.64% |
+| Climb and summit, samples 37–46, mean | 175,906 | 182,837 | +3.94% |
+| Crossing, samples 32–57, mean | 165,100 | 165,489 | +0.24% |
+| Full 122-sample drive, mean | 146,067 | 146,437 | +0.25% |
+| Full drive, maximum | 183,826 | 192,181 | +4.55% |
+| Separate 384-view benchmark, mean | 151,567 | 152,564 | +0.66% |
 
-The [384 paired views](results/bench.csv) cost 7.42% more CPU cycles on average than Prism. The biggest increase was in the road paint pass. [Full timings](results/timing.txt) include the ramp, the shop, intersections, reversing turns, walking and driving. The [packed program](results/build.txt) occupies 33,196 bytes. The four asset packing regions have 112 unused bytes.
+[Drive measurements](results/span.txt) and [the broader benchmark](results/timing.txt) use py65 processor counts. The drive schedules two interrupts per simulation tick and a rendered sample every third tick. The loop timer excludes the separate interrupt calls. These measurements omit VIC-II contention and actual display scheduling. No physical C64 or VICE timing was measured. The new packed program occupies 33,434 bytes, up from 33,196. The asset packer leaves 296 bytes in its four regions.
 
-- **Position accuracy.** [accuracy.py](accuracy.py) compares the ground projection at the center of each sampled column with the continuous plane formula, before shading, tile selection and occlusion. Across the same 4,775 visible wall-base samples, mean absolute vertical error went from 1.473 pixels in Prism to 0.553 in Avenue. The [curb measurements](results/accuracy.txt) use each version's own target width and visibility set, so they are separate checks. These numbers measure projected coordinates only.
-- **Capacity.** On this [122-frame route](results/paint-budget.csv), 6 frames filled the entire pool. Capacity prompted 24 short marks across 11 frames. In the larger [pose sweep](results/sweep.txt), 200,530 poses used at least one short mark for capacity. No line ran out of slots mid-stroke.
-- **Geometry.** The sweep covers 7,904 integer player locations, 64 headings and two driving states. Camera X, Y, eye height, angle and all 40 wall depth values matched stock v5 for all 1,011,712 poses. A small C interpreter executes the camera, geometry and road paint code after the loader boots in py65. Each build has 32 interpreter cross-checks against py65. The sweep stops before sprites and display. The separate full-loop benchmark checks seven ray fields per column, sprite placement registers and selected simulation state.
-- **Publication.** The [joystick run](results/avenue-drive.csv) advances the original interrupt handler twice per simulation tick for 366 ticks. We render once every three ticks. At each presentation the test checks the published road paint, the cleared line buffer and the roof glyphs. [Forced roof regeneration](results/cache.txt) produces the same reconstructed screens. [Additional checks](results/verify.txt) cover steering and direct roof clipping. [Storefront checks](results/storefront.txt) compare 22,784 rays and 896 collision probes.
+The camera still samples whole coordinates. On close, oblique views a steep edge can lag the real grade, and lamps can move by a full cell. The rails are scenery and add no new collision boundaries. The skyline uses 37 distinct patterns, down from 43. Some sparse sky details change elsewhere in the city.
 
-These are CPU measurements and screen reconstructions from RAM. The cycle figures exclude live interrupt overhead and VIC-II bus contention. The previews cannot establish hardware frame rate, tearing, CRT colors or input latency. VICE and physical hardware remain untested.
+## Checks
+
+- [spancheck.py](spancheck.py) compares 766 accepted heights against a separate floating-point projection over the crossing. Before clipping and tile selection, mean absolute error was 0.73 pixels and maximum error was 4.43 pixels. This check omits rejected intersections. It separately traces the final cyan runs at sample 41, covering 112 pixels on the left and 104 on the right. [Individual measurements](results/rail-samples.csv)
+- [The sweep](results/sweep.txt) compared camera state and all 40 wall depths with stock v5 across 7,904 player locations, 64 headings and two movement modes. All 1,011,712 poses matched those fields. It also checked roof and lane character allocation. A compact C interpreter runs the camera, geometry and road paint stages, with 32 py65 cross-checks per build. The sweep stops before sprites and presentation. It makes no judgment about visual quality.
+- [Roof publication](results/cache.txt) matched forced regeneration on all 122 screens. [Other tests](results/verify.txt) check the published roof shapes and steering. [Storefront checks](results/storefront.txt) exercise wall rays and collision. [The viewer test](results/viewer.txt) compares 244 rasters in a Node canvas.
+- [Avenue drive](results/avenue-drive.csv) and [North Quay drive](results/north-quay-drive.csv) contain the simulation states and cycle counts. Frame filenames start at 000, and the viewer starts numbering at 001.
 
 ## Reproduce
 
-The folders `baseline`, `prism` and `fine` contain stock v5, Prism and Avenue. Each retains the original v5 output path for the loader tests. Inspect generated assembly and memory layouts under each `block/.build`. Use Python 3.12 with assertions enabled. The assembler is included.
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -r requirements-measured.txt
-python3 fine/block/build.py
-```
-
-Rebuild all three disks and run the checks and media exports with these commands.
+The three source trees are `baseline` for stock v5, `avenue` for the previous release and `fine` for North Quay. Each build writes its own `output/game/night-shift-v5.d64`. The Python assembler and disk writer are included. Install the versions in [requirements-measured.txt](requirements-measured.txt) in a Python environment. Run from this directory on a little-endian system.
 
 ```sh
 sh build.sh
 python3 benchmark.py
-python3 sweep.py --jobs 7
+python3 sweep.py --jobs 6
 python3 verify.py
-python3 drive.py prism
+python3 drive.py avenue
 python3 cachetest.py
 python3 accuracy.py
+python3 spancheck.py
 python3 viewer.py exports
 python3 detailview.py exports
 python3 export.py exports
+node test-ui.cjs exports/Night-Shift-North-Quay.html
 ```
 
-The sweep requires a little-endian host and a C11 compiler called `cc`. Add `--limit 4` for a small sample per worker. The cache test creates both the Avenue drive and a control that forces roof regeneration. For just the Avenue drive run `python3 drive.py fine`. To export only the GIF after capturing both drives, use `python3 export.py exports --gif-only`. The comparison movie needs FFmpeg with libx264. The labeled exports use DejaVu Sans Mono regular and bold, with `FONTDIR` selecting their folder.
+The sweep needs a C11 compiler named `cc`. Use `--limit 4` to sample four locations per worker. The cache test generates the North Quay drive and a control with forced roof updates. The video export uses FFmpeg with libx264, and labels use DejaVu Sans Mono regular and bold. Set `FONTDIR` to their directory if needed. The optional viewer test requires Node and `@napi-rs/canvas`. The viewer itself runs offline.
