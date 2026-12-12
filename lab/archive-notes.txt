@@ -1,63 +1,60 @@
-# Night Shift · Parallel trials
+# Night Shift · Pulse 25
 
-Open [Night-Shift-Parallel.html](Night-Shift-Parallel.html) offline. Choose a corner and press **Show gap** to stop between the two steering responses. Replay runs at quarter speed by default.
+Start [the offline game](Night-Shift-Pulse25.html), select **Taxi demo** and watch the yellow cab at the first left turn. Tap any driving control to take over. The screen updates the car's pose between street views. Tap **Live car** to hold its pose between views, then tap **Hold car** to restore independent motion. This switch changes what the browser presents. Both settings still run the same C64 program.
 
-This is an experimental branch. **Pulse** has a native disk image. **Continuum** and **Loom** are offline feasibility tests against the unchanged Facet disk. The measurements describe different things, so they cannot be added together.
+The CPU button cycles between 19,700 and 17,200 simulated cycles per interrupt and a fast host mode. The first two run the packed PRG on a 50 Hz interrupt schedule. Fast mode completes a full render per 25 Hz simulation step when the device keeps up. A counter in the browser tracks position or sprite changes between full draws. The map, controls, simulated audio and timing display belong to the browser.
 
-## Try Pulse
+## On a C64
 
-Use a writable copy of [the Pulse disk](pulse/output/game/night-shift-v5.d64) in device 8. Enter `LOAD"*",8,1` then `RUN`. Use joystick port 2. Start with the stick neutral. Up accelerates, down brakes or reverses, and left and right steer. Tap fire at low speed to leave or enter a car. Hold fire and steer at speed for the handbrake. To compare the taxi, exit the starting car immediately, walk forward for just under a second, then tap fire. The original [Facet disk](joy/output/game/night-shift-v5.d64) is included for comparison. Both use the same filenames internally, so keep the disks separate.
+Use a writable copy of [the disk](Night-Shift-Pulse25.d64) in drive 8. Enter `LOAD"*",8,1` followed by `RUN`. The [standalone program](Night-Shift-Pulse25.prg) matches the program extracted from the disk and still needs a disk for saves. Use joystick port 2. Keep it neutral at startup or hold fire during startup to open the sunset crossing.
 
-## 01 · Pulse
+| Action | Joystick or C64 | Browser |
+|---|---|---|
+| Accelerate, walk, brake or reverse | Up or down | W/S or arrows |
+| Steer | Left or right | A/D or arrows |
+| Leave or take a car at low speed | Fire | Space or E |
+| Handbrake turn | Steer with fire at speed | Steer with Space or E |
+| Wave | Space | X |
+| Ledger, advance 12 hours, save, load | F1, F3, F5, F7 | 1, 3, 5, 7 |
 
-The camera and positions use the original frame snapshot. For the player's car only, the absolute load immediately before the jump to carangle in [engine.asm](pulse/block/engine.asm) reads the live heading from $0302 instead of the snapshot at $0322. Only $27B1 changes in the 61,406-byte unpacked program image. The compressed PRG grows by two bytes to 38,400. The car is still drawn once per scene. There is no extra 25 Hz sprite pass.
+The program fits the existing 64 KB map. It needs no additional RAM, network access or model. Hardware timing, physical joystick response and disk behavior remain unverified.
 
-| Cycles per interrupt | Build | Turn 1 | Turn 2 | Turn 3 | Turn 4 | Mean | Street views |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 19,700 | Facet | 251 ms | 253 ms | 319 ms | 345 ms | 292 ms | 92 |
-| 19,700 | Pulse | 113 ms | 108 ms | 180 ms | 195 ms | 149 ms | 92 |
-| 17,200 | Facet | 331 ms | 395 ms | 306 ms | 329 ms | 340 ms | 79 |
-| 17,200 | Pulse | 169 ms | 222 ms | 140 ms | 164 ms | 174 ms | 79 |
+## Findings
 
-[Event timings](data/pulse.csv) start at entry to the interrupt that takes the first 25 Hz physics sample for each handbrake turn. They end at the first page switch to an angled player sprite, observed at entry to flipstores. Turn 4 ends outside the count window for some recordings. The four left turns use one seed and one route. At each budget both programs agree on player coordinates, speed, heading, camera heading, driving flag, car ID and slide flag at all 424 physics steps. This check covers the logged fields only.
+The same joystick tape and seed $9358 drive all three builds. Times start at the interrupt consuming the first steering physics sample. They end when the first angled taxi pose has been published, at a scene flip in the older programs or the end of a sprite-changing interrupt in Pulse 25. These are simulated CPU events. Actual controller polling, VIC-II contention, scanout and monitor lag would affect what a player experiences.
 
-[Extra tests](data/stress.csv) at 19,700 cycles use the same approach and change the steering sequence after tick 100. The clock in that file starts at the nominal end of tick 100, 40 ms before the first steering sample. A sustained right turn and a left-to-right reversal both register earlier. Alternating every tick briefly selects right-facing art on two Pulse frames while Facet stays centered. The live heading can get ahead of the old camera. Test sustained steering, taps, car changes, collisions and countersteering on a real machine before adopting this as a default. A follow-up could limit the early cue to steering that persists for two samples.
-
-## 02 · Continuum
-
-The [continuity trace](data/continuum.csv) compares the 25×40 character layer including dashboard, roads and reflections. Each cell must match all eight bitmap bytes plus the color nibble. The three shared colors were constant. Sprites are excluded. A turn means the quantized camera angle changed since the last view.
-
-| Views | Matching cells per 1,000 | Whole columns matched in place per 40 |
-|---|---:|---:|
-| 72 steady-heading | 551 | 2.51 |
-| 20 turning | 188 | 0.00 |
-| All 92 | 472 | 1.97 |
-
-Even allowing a match anywhere in the preceding view, no whole columns survived a turn frame. The back page is two full views old. Its raw character codes match 470 cells on average. Neither measure directly predicts cycles. Try compiling shorter runs or reusing intermediate wall projections before trying a whole-column cache. This does not rule out transition programs that generate new content.
-
-## 03 · Loom
-
-The [assignment trace](data/loom.csv) keeps two shadow screen pages and one shared font. For each view, an offline linear assignment gives every distinct target bitmap one character code. Its cost counts changed bitmap bytes and screen code differences on the page being reused. The first 192 definitions stay fixed. Unused slots retain their bytes. Each view is reconstructed and checked for exact bitmap equality, with the original colors unchanged. This is greedy across frames. It does not model update order during scanout or implement a real-time allocator.
-
-| Average changed bytes per view | Screen | Glyphs | Color | Total |
+| Native build | Mean over four handbrake turns | Street redraws in 12.56 s | Mean at lower budget | Redraws at lower budget |
 |---|---:|---:|---:|---:|
-| Facet page differences | 530.3 | 151.2 | 323.5 | 1,005.0 |
-| 64 mutable slots | 534.4 | 49.7 | 323.5 | 907.6 |
-| All slots mutable, exploratory | 508.9 | 63.2 | 323.5 | 895.6 |
+| Facet | 292.25 ms | 92 | 340.23 ms | 79 |
+| Previous Pulse | 149.15 ms | 92 | 173.81 ms | 79 |
+| Pulse 25 | 42.65 ms | 93 | 43.35 ms | 80 |
 
-The 9.7% saving is relative to byte differences, independent of actual store counts. Facet already writes some unchanged bytes. A native solution must cover bookkeeping, source reads, RAM and safe publication of shared character updates. Try a small precomputed assignment for recurring road or roof patterns first.
+The moving window uses main-loop completions at physics ticks 31–344. On the higher budget, the car could update independently on 310 of the 314 steps, with **45 extra visible changes**. All four turn onsets reached the screen via interrupts. The 25 Hz number describes the opportunity to change the car. The street ran at 7.40 Hz on this drive. Other actors, occlusion, headlights and reflections stay on the street clock. A reflection may briefly lag the car.
+
+The four turns are all left handbrake turns in one district. The same logged player, pursuit and contact fields matched on 424 physics samples under each budget. The separate steering probes tested normal left and right, single taps, repeated alternation, a right-hand slide and countersteering. At speed, both sustained ordinary turns picked an angled pose on sample two. In the taxi probe one tap and the alternating sequence kept the straight art. A visual cue only affects the car artwork. The collision position and the heading used by physics are unchanged.
+
+The worst moving scene increased from 181,930 to 182,185 cycles at the higher budget and from 179,916 to 185,391 at the lower one. Different redraw timings sample different views. At identical camera states without interrupts the combined renderer used 123,930 cycles on average, compared with 124,814 for Facet. The 128 northern test views cost 75 cycles more on average than the version with the steering update alone. The quay saved 1,649 cycles per view. A useful next target is the slowest corner on that northern route.
+
+## How it works
+
+1. [Independent sprites](player/block/pulse25.py) follow the slot that the depth sorter assigned to the player's car. The main thread prepares the sprite registers and camera page within one interrupt-protected handoff. The timer interrupt uses the live difference between heading and chase angle to select a four-sprite pose and a small horizontal displacement. Both screen pages receive the pointers. Masked pairs, out-of-range positions, a missing car and a different vehicle ID keep the scene renderer in control.
+2. [Ordinary steering](player/block/weight.py) uses a five-state table for sustained input when the camera keeps up with the car. It takes two samples to reach the full cue from rest. Handbrake turns use the existing chase lag directly. The table is a design choice. A player test should check whether it overstates shallow turns.
+3. [Roof reuse and visibility](player/block/shared.py) combine parts of Loom and Continuum. Each dynamic roof character retains its sky tile and slope across views. A 128-byte index suggests a matching slot. The renderer checks both values and only shares from a column already passed in this view. That prevents a later draw from replacing a shared shape. The taxi comparison needed 1,300 roof updates versus 1,869 on the same 92 views. Lookup added work to geometry but reduced publication time. This is a local form of temporal reuse. General compiled camera transitions remain open.
+4. For ordinary unexpanded sprite pairs, the six mask samples are eight pixels apart. The compiler emits one initial column calculation followed by six adjacent comparisons. Any obstructed sample or unsupported position falls back to full clipping. The program retains the same masks.
 
 ## Reproduce
 
-Use Python 3.12 with assertions enabled. Preserve both hidden .build folders and run these commands from the extracted directory. For analysis only, start with explore.py after installing dependencies. The archives already include the captured data.
+Use Python 3.12, Node.js 24 and assertions enabled. Preserve the hidden .build folders. Run from the extracted directory.
 
 ```sh
 python3 -m pip install -r requirements-measured.txt
-python3 pulse/block/build.py
-python3 capture.py
-python3 explore.py
-python3 stress.py
-python3 viewer.py
+sh reproduce.sh
 ```
 
-The capture reads each packed PRG from its disk, boots it in py65, and injects interrupts at instruction boundaries. It checks the original frame records against the supplied Facet logs. All runs use seed $9358, the tape in tour.json, and 50 nominal interrupts per second. The moving count uses completed main loops at ticks 31 through 344, or 12.56 seconds. Its first frame is the transition from walking to driving. The two smaller probes use the 19,700-cycle Facet trace. The CPU host omits VIC-II contention, scanout, actual disk operations and controller latency. Neither budget is a measured hardware frame rate.
+The [machine-readable results](proof/results.json) include raw timings for all four turns, targeted pose changes and matched rendering costs. The [test poses](data/checks.csv) cover 400 views across four routes. [verify.py](verify.py) checks image bytes, wall depths and VIC register snapshots against the steering-only build. It also runs 600 slot, clipping, vehicle and position cases. [fixed.py](fixed.py) replays 189 matched views. All street images and depths matched Facet. The combined frames including sprites matched the steering-only build. These tests use the same compiled city.
+
+[make_trials.py](make_trials.py) copies the common source from player/block and applies the selected passes. The released configuration is flow_wide_loom. Here flow enables the steering table, wide unrolls the narrow-sprite test and loom enables the persistent roof dictionary. Compare with flow_solo or try run_single for a looped mask test and one-neighbor sharing. The packed load occupies 38,813 bytes. Its end leaves only 100 bytes before the loader's $A000 limit.
+
+[drive.py](drive.py) records the program's published views and car updates with py65. The browser uses a separately executed JavaScript CPU with the same instruction cost tables. [parity.js](parity.js) checks timing and state at all 424 steps for both budgets. Each host displays the most recently completed street and applies player updates on top. Neither simulates a VIC-II raster. [fuzz.js](fuzz.js) runs 12,000 additional simulation steps.
+
+Optional browser tests need Playwright and a Chromium binary selected with the BROWSER environment variable. Run viewtest.py and demo_test.py. To regenerate the silent comparison movie, run compare.py with FFmpeg and the DejaVu and Liberation fonts at the paths in that script. It replays the same synchronized CPU captures in real time and at quarter speed, holding each captured image until its successor.

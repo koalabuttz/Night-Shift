@@ -9,3 +9,7 @@ check:
 .PHONY: lab
 lab:
 	$(PYTHON) tools/lab.py
+
+.PHONY: web
+web:
+	$(PYTHON) tools/build.py --web --check

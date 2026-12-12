@@ -1,8 +1,9 @@
 {
-  "id": "pulse",
-  "name": "Pulse",
+  "id": "pulse25",
+  "name": "Pulse 25",
   "sha256": {
-    "d64": "ff7be680238711a64a41c033b12a8da7e603de50fcecae76c2cd0c9ab73eb30b",
-    "prg": "e5fc881939e02709754d5d0d6a4d136da48210a37e791420d851ce61bd1cf17e"
+    "d64": "ae17120a20cdfc7744b87045abccb62c95c089c337b1fc4610c648285a033e8f",
+    "prg": "b322e8172fdbe2a7c36772cdd411e145fdbbc400612fc14dfaf1db3a2c54e7e4",
+    "html": "83f51610b972c69d9adee8e06942cdb1c1ab1f19f88783c2f59662c3faeee5d9"
   }
 }
