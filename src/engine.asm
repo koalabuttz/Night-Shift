@@ -545,7 +545,25 @@ camera:
  lda sycam
  and #$fc
  sta angle
- tay
+ and #63
+ bne rotatedview
+ lda angle
+ asl
+ rol
+ rol
+ and #3
+ tax
+ jmp setview
+rotatedview:
+ ldx #4
+setview:
+ lda viewlo,x
+ sta jambview+1
+ sta objectview+1
+ lda viewhi,x
+ sta jambview+2
+ sta objectview+2
+ ldy angle
  lda sdrive
  beq footboom
  lda sinecam,y
@@ -675,6 +693,10 @@ geometry:
  lda #255
  sta prevside
  sta lastdeck
+ sta prioraxis
+ ldx camcell
+ lda openindex,x
+ sta cellid
  lda #0
  sta column
 nextcol:
@@ -697,15 +719,17 @@ nextcol:
  lsr
  lsr
  lsr
- clc
- adc #>wallcache
- sta cacheptr+1
- lda #0
+ tax
+ lda vclo,x
  sta cacheptr
- ldy camcell
+ lda vchi,x
+ sta cacheptr+1
+ ldy cellid
  lda (cacheptr),y
  beq walkray
  tax
+ lda #255
+ sta wallbay
  lda facemat,x
  sta mat
  lda faceaxis,x
@@ -810,6 +834,10 @@ rayonlyx:
  bne rayx
 hitx:
  sty mat
+ txa
+ and #$f0
+ lsr
+ sta wallbay
  lda #0
  sta side
  lda nxsteps
@@ -822,6 +850,12 @@ hitx:
  jmp getrange
 hity:
  sty mat
+ txa
+ and #15
+ asl
+ asl
+ asl
+ sta wallbay
  lda #1
  sta side
  lda nysteps
@@ -832,6 +866,7 @@ hity:
  adc gapy
  ldx ay
 getrange:
+ sta wallgap
  tay
  lda rangelo,x
  sta tabptr
@@ -852,6 +887,8 @@ depthok:
  sta depth
  ldx column
  sta wallz,x
+ ldx wallbay
+ bpl havewallbay
  ldx ay
  lda side
  beq getalong
@@ -868,6 +905,8 @@ getalong:
  ldx stepy
  bpl alongypos
  eor #$ff
+ clc
+ adc #1
 alongypos:
  clc
  adc camy
@@ -876,42 +915,16 @@ alongx:
  ldx stepx
  bpl alongxpos
  eor #$ff
+ clc
+ adc #1
 alongxpos:
  clc
  adc camx
 alongend:
- sta ucoord
- and #6
- asl
- asl
- sta tex
- lda mat
- sec
- sbc #1
- asl
- asl
- asl
- asl
- asl
- ora tex
- ; Base character 96. Tile v occupies the low three bits.
- clc
- adc #96
- sta tex
- ldx depth
- cpx #42
- bcc nearbytex
- lda ucoord
- and #8
- ora #32
- sta tex
-nearbytex:
- ldx eye
- lda eyeclass,x
- ldx depth
- clc
- adc zclass,x
- sta bandkey
+ and #$f8
+ sta wallbay
+havewallbay:
+ jsr windowcolumn
  ldx mat
  lda heights,x
  sec
@@ -1072,27 +1085,6 @@ skyvalid:
  jmp clrcol
 clrdone:rts
 drawcolumn:
- ldy mat
- lda side
- beq sunwall
- lda wallshade,y
- jmp walltone
-sunwall:
- lda wallcolors,y
-walltone:
- cpy #2
- bne setwallpaint
- ldx depth
- cpx #42
- bcs setwallpaint
- lda ucoord
- and #15
- cmp #4
- lda #3
- bcs setwallpaint
- lda #7
-setwallpaint:
- sta paint
  ; Patch the first instruction of the row past the wall to RTS for this column.
  ldx bot
  inx
@@ -1124,6 +1116,11 @@ restore:sta $ffff
  sta destptr
  lda rowhi,x
  sta destptr+1
+ lda side
+ asl
+ asl
+ ora roofcut
+ tay
  lda roofedge,y
  ldy column
  sta (destptr),y
@@ -1144,6 +1141,11 @@ autojmp0wallend:
  sta destptr
  lda rowhi,x
  sta destptr+1
+ lda side
+ asl
+ asl
+ ora basecut
+ tay
  lda baseedge,y
  ldy column
  sta (destptr),y
@@ -1157,13 +1159,7 @@ autojmp0wallend:
  bcc autojmp1wallend
  jmp wallend
 autojmp1wallend:
- ldy #0
- lda ucoord
- and #3
- bne nopaverjoint
- iny
-nopaverjoint:
- lda paving,y
+ lda paving
  sta temp
 nextpaver:
  inx
@@ -1226,52 +1222,265 @@ putpaver:
 wallend:rts
 jumpwall:jmp (tabptr)
  @wallrows
+ ; The jambs are points on the actual wall plane. Cache both projected ends
+ ; while successive wall rays hit the same eight-unit-wide section.
+windowcolumn:
+ lda side
+ beq planex
+ lda camy
+ ldx stepy
+ jmp normalplane
+planex:
+ lda camx
+ ldx stepx
+normalplane:
+ cpx #$80
+ bcs lowerplane
+ clc
+ adc wallgap
+ jmp planechosen
+lowerplane:
+ sec
+ sbc wallgap
+planechosen:
+ sta wallplane
+ cmp priorplane
+ bne projectbay
+ lda wallbay
+ cmp priorbay
+ bne projectbay
+ lda mat
+ cmp priormat
+ bne projectbay
+ lda side
+ cmp prioraxis
+ bne autojmp0coverage
+ jmp coverage
+autojmp0coverage:
+projectbay:
+ lda wallplane
+ sta priorplane
+ lda wallbay
+ sta priorbay
+ lda mat
+ sta priormat
+ tax
+ lda side
+ sta prioraxis
+ lda wallbay
+ clc
+ adc leftinset,x
+ sta leftpoint
+ lda wallbay
+ clc
+ adc rightinset,x
+ sta rightpoint
+ lda leftpoint
+ jsr windowend
+ sta winleft
+ lda objd
+ sta jambdepth
+ lda rightpoint
+ jsr windowend
+ cmp winleft
+ bcs inorder
+ ldx winleft
+ sta winleft
+ txa
+inorder:
+ sta winright
+ ; A wide pane gets a two-pixel centre mullion at the closest character edge.
+ ; Twelve multicolour pixels leave room for a clear pane on either side.
+ sec
+ sbc winleft
+ cmp #12
+ bcc singlepane
+ lda winright
+ clc
+ adc winleft
+ ror
+ clc
+ adc #2
+ and #$fc
+ jmp havemullion
+singlepane:
+ lda #255
+havemullion:
+ sta mullion
+ ; A pane shares one top and sill across its width. Adjacent bays scale
+ ; independently as the facade recedes. Signed endpoints can straddle the eye.
+ lda objd
+ bpl rightfront
+ lda #0
+rightfront:
+ ldx jambdepth
+ bpl leftfront
+ ldx #0
+leftfront:
+ stx jambdepth
+ clc
+ adc jambdepth
+ ror
+ tax
+ lda zclass,x
+ ldx eye
+ clc
+ adc eyeclass,x
+ sta bandkey
+ lda wallbay
+ lsr
+ lsr
+ lsr
+ sta tmp
+ lda wallplane
+ lsr
+ lsr
+ lsr
+ eor tmp
+ and #7
+ sta tmp
+ lda mat
+ asl
+ asl
+ asl
+ ora tmp
+ tax
+ lda baystyles,x
+ ldx eye
+ cpx #4
+ bcc fixedlight
+ cpx #8
+ bcs fixedlight
+ ; Pair of floors has advanced by one at this eye height.
+ ora #16
+fixedlight:
+ tax
+ lda pclo,x
+ sta paintptr
+ lda pchi,x
+ sta paintptr+1
+coverage:
+ lda column
+ asl
+ asl
+ sta colleft
+ lda winright
+ sec
+ sbc colleft
+ bcc noopening
+ beq noopening
+ cmp #4
+ bcc endbounded
+ lda #4
+endbounded:
+ sta xtmp
+ lda winleft
+ sec
+ sbc colleft
+ bcs startpositive
+ lda #0
+startpositive:
+ ldx colleft
+ cpx mullion
+ bne skipmullion
+ lda #1
+skipmullion:
+ cmp #4
+ bcs noopening
+ sta tmp
+ asl
+ asl
+ clc
+ adc tmp
+ adc xtmp
+ tax
+ lda xshape,x
+ jmp paneindex
+noopening:
+ lda #0
+paneindex:
+ ldx side
+ bne dimface
+ clc
+ adc #11
+dimface:
+ tax
+ lda pglo,x
+ sta glyphptr
+ lda pghi,x
+ sta glyphptr+1
+ rts
+windowend:
+ ldx side
+ bne onhorizontal
+ sta objy
+ lda wallplane
+ sta objx
+ jmp toscreen
+onhorizontal:
+ sta objx
+ lda wallplane
+ sta objy
+toscreen:
+jambview: jsr cameraspace
+ lda objd
+ beq outsidewindow
+ bmi outsidewindow
+ lda lateral
+ jsr absolute
+ ldx objd
+ cpx #97
+ bcs reducewindow
+ cmp #48
+ bcc scalejamb
+reducewindow:
+ lsr
+ pha
+ txa
+ lsr
+ tax
+ pla
+ cpx #1
+ bcc outsidewindow
+ cmp #48
+ bcs reducewindow
+scalejamb:
+ tay
+ lda xplo-1,x
+ sta tabptr
+ lda xphi-1,x
+ sta tabptr+1
+ lda (tabptr),y
+ lsr
+ cmp #80
+ bcs outsidewindow
+ ldx lateral
+ bmi leftjamb
+ clc
+ adc #80
+ rts
+leftjamb:
+ eor #$ff
+ clc
+ adc #81
+ rts
+outsidewindow:
+ lda lateral
+ bmi leftlimit
+ lda #160
+ rts
+leftlimit:
+ lda #0
+ rts
 ; Project a world point to signed screen pixel offset and forward depth.
 project:
- lda objx
- sec
- sbc camx
- sta dx
- eor sinmask
- clc
- adc sinadd
- tay
- lda (sinptr),y
- sta ptemp
- lda dx
- eor cosmask
- clc
- adc cosadd
- tay
- lda (cosptr),y
- sta ltemp
- lda objy
- sec
- sbc camy
- sta dx
- eor cosmask
- clc
- adc cosadd
- tay
- lda (cosptr),y
- clc
- adc ptemp
+objectview: jsr cameraspace
+ lda objd
  cmp #2
  bcc projfail
  cmp #97
  bcs projfail
- sta objd
- lda dx
- eor sinmask
- clc
- adc sinadd
- tay
- lda (sinptr),y
- sta ptemp
- lda ltemp
- sec
- sbc ptemp
- sta lateral
+ lda lateral
  jsr absolute
  cmp #48
  bcs projfail
@@ -1317,6 +1526,91 @@ projcol:
  clc
  rts
 projfail:sec
+ rts
+; Axis-aligned streets only require two subtractions per projected point.
+northview:
+ lda objy
+ sec
+ sbc camy
+ sta objd
+ lda objx
+ sec
+ sbc camx
+ sta lateral
+ rts
+eastview:
+ lda objx
+ sec
+ sbc camx
+ sta objd
+ lda camy
+ sec
+ sbc objy
+ sta lateral
+ rts
+southview:
+ lda camy
+ sec
+ sbc objy
+ sta objd
+ lda camx
+ sec
+ sbc objx
+ sta lateral
+ rts
+westview:
+ lda camx
+ sec
+ sbc objx
+ sta objd
+ lda objy
+ sec
+ sbc camy
+ sta lateral
+ rts
+viewlo: .byte <northview,<eastview,<southview,<westview,<cameraspace
+viewhi: .byte >northview,>eastview,>southview,>westview,>cameraspace
+cameraspace:
+ lda objx
+ sec
+ sbc camx
+ sta dx
+ eor sinmask
+ clc
+ adc sinadd
+ tay
+ lda (sinptr),y
+ sta ptemp
+ lda dx
+ eor cosmask
+ clc
+ adc cosadd
+ tay
+ lda (cosptr),y
+ sta ltemp
+ lda objy
+ sec
+ sbc camy
+ sta dx
+ eor cosmask
+ clc
+ adc cosadd
+ tay
+ lda (cosptr),y
+ clc
+ adc ptemp
+ sta objd
+ lda dx
+ eor sinmask
+ clc
+ adc sinadd
+ tay
+ lda (sinptr),y
+ sta ptemp
+ lda ltemp
+ sec
+ sbc ptemp
+ sta lateral
  rts
 groundy:
  lda eye

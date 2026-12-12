@@ -1,7 +1,7 @@
-# Night Shift · Full viewport
+# Night Shift · Window panes
 
-**Build 03 · v3**  
-Open up the skyline and draw sub-character curb edges.
+**Build 04 · v4**  
+Refine the façades and window patterns.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

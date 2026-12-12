@@ -1,8 +1,8 @@
 {
-  "id": "v3",
-  "name": "Full viewport",
+  "id": "v4",
+  "name": "Window panes",
   "sha256": {
-    "d64": "9cf150120ff385373f65a874cbc0ce452cec1d0a13991b65994efb786a35e778",
-    "prg": "3be84a2ffb0aed1c9b36ad5680c411d851713ae7a6e8c757dd0ebdb1217b97a4"
+    "d64": "041c3e8d16abeba759b56673b25575407229b17f7e86dc7a4718b23fe804233d",
+    "prg": "5920a5c40681b10a2e9e648211e6d6703360982a4afa0639ccff99c763d9761f"
   }
 }

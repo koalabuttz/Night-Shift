@@ -9,6 +9,12 @@ from disk import write_disk,extract
 ROOT=Path(__file__).resolve().parent
 T,g=make();extra(T,g);install(T)
 T.pop("skypat")
+# Only traversable map cells are used as visibility-cache origins.
+free=[i for i,v in enumerate(T['city']) if not v]
+assert len(free)<=128
+T['openindex']=bytes(free.index(i) if i in free else 0 for i in range(256))
+vis=T['wallcache']
+T['wallcache']=b''.join(bytes(vis[256*j+i] for i in free).ljust(128,b'\0') for j in range(16))
 T['walksign']=T.pop('walkhi')[64:128]
 fish=T["fisheye"];T["fisheye"]=b"".join(fish[i*128:(i+1)*128] for i in range(0,20,2))
 T.update(bgchars=bytes([64]*9+[80]*16),bgcolors=bytes([6]*5+[4]*4+[8]*16),wallcolors=bytes([8,10,15,14,15,12]),roadglyph=bytes([93,84,88,94,88,94,29,30]),roadcolor=bytes([15,9,15,15,9,15,15,11]),actorcolors=bytes([10,14,5,10,7,7]),sizebase=bytes([0,16,32]),maskoffset=blob([-20,-12,-4,4,12,20]),destlo=bytes([0,128,0,128]),desthi=bytes([0x50,0x50,0x51,0x51]),pairmask=bytes([3,12,48,192]),firstbit=bytes([1,4,16,64]),nextbit=bytes([2,8,32,128]))
@@ -26,6 +32,9 @@ def series(prefix,main,offsets):
 pointers={}
 series('fx','floorx',[i*16 for i in range(64)])
 series('fy','floory',[i*16 for i in range(64)])
+series('vc','wallcache',[j*128 for j in range(16)])
+series('pg','paneglyphs',[j*16 for j in range(22)])
+series('pc','panecolors',T.pop('pcoffsets'))
 series('range','rangeaxis',[i*128 for i in range(16)])
 series('along','along',[i*128 for i in range(16)])
 series('fish','fisheye',[(min(i,39-i)//2)*128 for i in range(40)])
@@ -51,6 +60,7 @@ variables('i_cell i_tmp i_off i_page i_dx i_dxh i_dy i_dyh i_frac i_new',0xe8)
 variables('offx offy tmpcell camx camy camcell eye angle column rayang ax ay stepx stepy gapx gapy err errx erry raycell mat side rawdist depth ucoord tex top bot temp phase paint dx ptemp ltemp objx objy objz objd lateral objpx objpxhi objcol zdelta zone pointidx pointid acount slot enmask expmask xmask atype adir best actorid size doubled tmp offsetx',0x34)
 variables('sinmask sinadd cosmask cosadd runleft rleval glyph0 glyph1 glyph2 glyph3 floorlim fxworld fyworld fidx floorz floorstyle fres deckrow deckcol floorflag camfloor copyneeded',0xb1)
 for i,n in enumerate('sinptr cosptr cacheptr tabptr listptr destptr srcptr'.split()):D[n]=0x16+i*2
+D.update(glyphptr=0x0c,paintptr=0x0e,wallgap=0x347,cellid=0x348,priorplane=0x349,priorbay=0x34a,priormat=0x34b,prioraxis=0x34c,wallplane=0x34d,wallbay=0x34e,winleft=0x34f,winright=0x350,glassstyle=0x351,leftpoint=0x352,rightpoint=0x353,colleft=0x354,xtmp=0x355,jambdepth=0x356,mullion=0x357)
 D.update(roofcut=0xca,basecut=0xcb,bandkey=0xcc,propindex=0xcd,curbrow=0xce,curbcut=0xcf,roadhead=0xd0,markrow=0xd1,linex=0xd2,liney=0xd3,endx=0xd4,endy=0xd5,linedx=0xd6,linedy=0xd7,linestepx=0xd8,linestepy=0xd9,lineerr=0xda,lineerr2=0xdb,lineglyph=0xdc,linedepth=0xdd,finepage=0x32f,finepart=0x330,spritecap=0x331,widex=0x332,expmaskx=0x333,prevcurb=0x334,prevside=0x335,prevdepth=0x336,curbindex=0x337,curbvalue=0x338,packedactors=0x339,outcount=0x33a,finalhigh=0x33b,finalwide=0x33c,finaltall=0x33d,oldbit=0x33e,singleid=0x33f,fxpos=0x5380,fypos=0x5388,fptr=0x5390,fcolor=0x5398,lastdeck=0x340,deckcount=0x341,stripidx=0x342,striplimit=0x343,nxsteps=0x26+6,nysteps=0x26+7,striptop=0x53a0,stripend=0x53a8,stripdepth=0x53b0,stripglyph=0x53b8);D['fpx']=0x26;D['fpy']=0x28;D['sptrval']=0x52c0;D['cacheart']=0x52d0;D['cachebank']=0x52d8;D['backflag']=0x31a;D['linechar']=0x80;D['linecolor']=0x94;D['maskbytes']=0xab;D['wallz']=0x5350
 for i,n in enumerate('adepth aby abx abxh akind arot xpos ypos xpos2 scolor'.split()):D[n]=0x5300+i*4
 src=(ROOT/'engine.asm').read_text().replace('@storecolumn','\n'.join(f'lda linechar+{j}\nsta ${0x4400+40*j:04x},x\nlda linecolor+{j}\nsta ${0x5800+40*j:04x},x' for j in range(25))).replace('@publish','\n'.join(f'lda ${0x5800+250*j:04x},x\nsta ${0xd800+250*j:04x},x' for j in range(4)))
@@ -65,7 +75,7 @@ bg += [f'lda skycolor{j},y\nsta ${0x5800+40*j:04x},x' for j in range(9) if 'skyc
 src=src.replace('@background','\n'.join(bg))
 wallcode=[]
 for j in range(25):
-    wallcode.extend([f'wrow{j}: lda wallbands+{j*70},y','ora tex',f'sta ${0x4400+40*j:04x},x','lda paint',f'sta ${0x5800+40*j:04x},x'])
+    wallcode.extend([f'wrow{j}: lda wallbands+{j*84},y','tay','lda (glyphptr),y',f'sta ${0x4400+40*j:04x},x','lda (paintptr),y',f'sta ${0x5800+40*j:04x},x','ldy bandkey'])
 wallcode+=['wrow25: lda wallbands,y','rts','wlow: .byte '+','.join('<wrow'+str(i) for i in range(26)),'whigh: .byte '+','.join('>wrow'+str(i) for i in range(26))]
 src=src.replace('@wallrows','\n'.join(wallcode))
 import re
@@ -76,7 +86,7 @@ def mark(m):
 src=re.sub(r'(?m)^ *(sta \$4[4-7][0-9a-f]{2}(?:\+[0-9]+)?(?:,[xy])?) *$',mark,src)
 src += '\nflipstores:\n'+'\n'.join(f'lda {p}+2\neor #4\nsta {p}+2' for p in patches)+'\nldx #24\nfliprow: lda rowhi,x\neor #4\nsta rowhi,x\ndex\nbpl fliprow\nrts\n'
 # Pack assets into CPU-visible RAM. VIC bank uses $4000/$4400 matrices, $4800 charset and two sprite banks.
-regions=[[0x6780,0xd000],[0xe000,0xffe0],[0x2850,0x4000],[0x0b00,0x1000]]
+regions=[[0x6780,0xd000],[0xe000,0xffe0],[0x2a80,0x4000],[0x0b00,0x1000]]
 loc={'smallpeds':0x6500,'smallprops':0x6680,'glyphs':0x4800,'props':0x5e00,'nearcars':0x6000}
 for k in sorted((k for k in T if k not in loc),key=lambda k:-len(T[k])):
     a=256 if k in ['rotprod','wallcache'] else 1
@@ -121,7 +131,7 @@ boot,bs,be=assemble(loader,{},dict(last=end-1,packedend=0x900+len(packed)-1))
 assert be<=0x900 and len(packed)+0x900<0xa000
 prg=b'\x01\x08'+bytes(boot[0x801:0x900])+packed
 image=write_disk(prg);assert extract(image)==prg
-(ROOT.parent/'output/game/night-shift-v3.d64').write_bytes(image)
+(ROOT.parent/'output/game/night-shift-v4.d64').write_bytes(image)
 (ROOT/'.build/extracted.prg').write_bytes(extract(image));(ROOT/'.build/symbols.json').write_text(json.dumps(sy))
 (ROOT/'.build/image.bin').write_bytes(mem[0x1000:end])
 print('D64',len(image),'PRG',len(prg),'end of packed data',hex(0x900+len(packed)))
