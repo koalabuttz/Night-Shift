@@ -1,7 +1,7 @@
-# Night Shift · Player
+# Night Shift · Wide Loom
 
 This is an experimental configuration from the Pulse 25 lab. Its purpose is to
-isolate independent player sprite updates before the optional code generation passes. The released [Pulse 25 build](https://github.com/koalabuttz/Night-Shift/tree/main)
+combine the unrolled sprite test and roof dictionary without the steering lookup. The released [Pulse 25 build](https://github.com/koalabuttz/Night-Shift/tree/main)
 combines the steering lookup, unrolled sprite test and shared roof dictionary.
 
 ## Reproduce the trial

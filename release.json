@@ -1,8 +1,8 @@
 {
-  "id": "player",
-  "name": "Player",
+  "id": "wide_loom",
+  "name": "Wide Loom",
   "sha256": {
-    "prg": "630cfcce88d90d10d3704a9366651d161ec1f5fa610150cf9a1df410e2e7cf14",
-    "d64": "651472a71488308db5064d4c7b3cd65d12c526d9e17a7953baec3b4db1ac678e"
+    "prg": "27c7e7599dc7390cb94757d5225a8288b9548aed72a293b6e406f045c01004ee",
+    "d64": "7a96c380903e58d61182ddab4352644e21b02c14a51f3525033a24db8af0ac08"
   }
 }

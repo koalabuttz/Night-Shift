@@ -138,6 +138,8 @@ def assemble_game(T,D,pointers,src,proposal,output):
 
     import pulse25
     src=pulse25.inject(src,T,D)
+    import shared
+    src=shared.apply(src,T,'wide_loom')
     _,trial,_=assemble(src,{},dict(D,**{k:0x8000 for k in T}))
     code_end=trial['mainend']
     print('Simulation end',hex(trial['driveend']))
