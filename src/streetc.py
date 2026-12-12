@@ -110,12 +110,14 @@ def raster(T,D,src):
               f'update{i}:','lda deckrow','sta floorlim',f'pass{i}:']
     code+=['ldx #8','dstop:','stx fidx','deckpaint:','ldy #0','dnext:','cpy dcount','bcs dfinish',
            'lda ddepth,y','cmp rawdist','bcs dfinish','ldx dtop,y','lda dll,x','sta drun+1',
-           'lda dlh,x','sta drun+2','lda dglyph,y','sta floorstyle','lda dlength,y','iny','sty dindex',
+           'lda dlh,x','sta drun+2','lda dglyph,y','cmp #80','bne deckink',
+           'lda column','and #7','tax','lda decklight,x','clc','adc dtop,y','adc camx','and #31','tax',
+           'lda wetdeck,x','deckink:','sta floorstyle','lda dlength,y','iny','sty dindex',
            'tay','ldx column','lda floorstyle','drun: jmp $ffff','dfinish: rts',
            'dll: .byte '+','.join(f'<drow{j}' for j in range(25)),
            'dlh: .byte '+','.join(f'>drow{j}' for j in range(25))]
     for j in range(25):
-        code += [f'drow{j}:',f'sta ${0x4400+j*40:04x},x','lda #8',f'sta ${0x5800+j*40:04x},x','dey',f'beq dout{j//8}','lda floorstyle']
+        code += [f'drow{j}:',f'sta ${0x4400+j*40:04x},x','lda #11',f'sta ${0x5800+j*40:04x},x','dey',f'beq dout{j//8}','lda floorstyle']
         if j%8==7 or j==24:
             code += ['jmp dcontinue'+str(j//8),f'dout{j//8}:','ldy dindex','jmp dnext',f'dcontinue{j//8}:']
     code+=['rts']
@@ -153,9 +155,11 @@ def compositor(T,D,src):
             f'sta ${0x4400+j*40:04x},x',f'lda skycolor{j},y' if 'skycolor'+str(j) in T else f'lda #{T["bgcolors"][j]}',
             f'sta ${0x5800+j*40:04x},x']
     a+=['skyentry0:','nosky:', 'ldx bot','cpx #24','bne yes_road','jmp noground','yes_road:','lda streetlo-9,x','sta downjmp+1','lda streethi-9,x','sta downjmp+2',
-        'ldx column','downjmp: jmp $ffff']
+        'lda angle','lsr','clc','adc column','and #7','ora wetrow,x',
+        'ldx wetphase','beq dimreflection','ora #8','tax','ldy #1','lda (paintptr),y','bne paintwet',
+        'dimreflection:','tax','lda #14','paintwet:','sta laneshine','txa','tay','ldx column','downjmp: jmp $ffff']
     for j in range(10,25):
-        a += [f'streetentry{j-1}:', f'lda #{T["bgchars"][j]}',f'sta ${0x4400+j*40:04x},x', f'lda #{T["bgcolors"][j]}',f'sta ${0x5800+j*40:04x},x']
+        a += [f'streetentry{j-1}:', f'lda rain{j},y',f'sta ${0x4400+j*40:04x},x', 'lda laneshine',f'sta ${0x5800+j*40:04x},x']
     a += ['noground:','ldx bot','lda basecut','bpl stopbefore','inx','stopbefore:']
     src=src[:src.index('clearview:')]+'\n'.join(a)+'\n'+src[src.index(' lda wlow,x'):]
     src=src.replace(' ldx top\n lda wlow,x',' ldx top\n lda roofcut\n bmi same_start\n cpx bot\n beq same_start\n inx\nsame_start:\n lda wlow,x')

@@ -1,5 +1,5 @@
 """Extra output stress test. Compile a small 6502 instruction interpreter for
-the camera, geometry and paint routines to check every legal integer pose.
+the camera, geometry and paint routines to check every legal integer pose for camera and depth equality.
 This tool has no timing model. It only compares the bytes after road paint.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -82,14 +82,14 @@ def run(jobs,limit):
         d=Path(tmp)
         (d/'opcodes.inc').write_text(opcodes())
         subprocess.run(['cc','-O3','-std=c11','-I',d,ROOT/'sweep.c','-o',d/'sweep'],check=True)
-        for name in ('baseline','compiled'):
+        for name in ('baseline','glow'):
             prepare(name,d)
         def worker(k):
             return int(subprocess.check_output([d/'sweep',str(k),str(jobs),str(limit)],cwd=d))
         with ThreadPoolExecutor(jobs) as pool:
             counts=list(pool.map(worker,range(jobs)))
         print('py65 cross-checks passed, 32 per build.')
-        print('Matched',sum(counts),'camera, geometry and road-paint results across',jobs,'partitions.')
+        print('Matched',sum(counts),'camera states and depth arrays after road paint across',jobs,'partitions.')
         if not limit:
             assert sum(counts)==7904*64*2
 

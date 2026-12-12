@@ -85,13 +85,16 @@ def car(angle,scale,cop,wide=False):
 
 def person(scale,step):
     im=Image.new('P',(24,21));d=ImageDraw.Draw(im)
-    d.polygon([(8,19),(11,17),(16,18),(17,20),(8,20)],fill=1)
-    d.rectangle((10,2,13,6),fill=3);d.rectangle((10,2,13,3),fill=1);d.point((10,4),fill=1)
-    d.polygon([(10,7),(13,7),(15,10),(14,14),(9,14),(8,10)],fill=2)
-    d.line((10,7,11,11),fill=3);d.line((9,9,8-step,13),fill=2);d.point((8-step,14),fill=3)
-    d.line((14,9,15+step,12+step),fill=2);d.point((15+step,13+step),fill=3)
-    d.rectangle((10,13,13,14),fill=1);d.line((11,14,10-step,18),fill=1,width=2)
-    d.line((13,14,14+step,17+step),fill=1,width=2);d.point((9-step,19),fill=3)
+    # Rear view of a short jacket, contrasting collar, trousers and shoes.
+    rows=['....KKK.....','...KKKKK....','...KKKCW....','...KCCWK....',
+          '....KKK.....','..KKWWKKK...','..KCCCCCWK..','..KCKCCKCK..',
+          '..WCWCCKCK..','..KCKCCKWW..','..KKWCCKKK..','..WKCCCCK...','...KKKKK....',
+          '...KCKCK....','...KCKCK....','...KWKKCK...','...KKKKWK...','..KWWKKKK...','......KWWK..']
+    for y,line in enumerate(rows,1):
+        for x,c in enumerate(line,6):
+            if c!='.':
+                dx=(1 if x<11 else -1) if step and y>15 else 0
+                im.putpixel((x+dx,y),'.KCW'.index(c))
     if scale==1:return im
     size=(round(24*scale),round(21*scale));small=im.resize(size,Image.Resampling.NEAREST)
     out=Image.new('P',(24,21));out.paste(small,((24-size[0])//2,round(18*(1-scale))));return out
@@ -99,8 +102,8 @@ def person(scale,step):
 def street_prop(kind,far):
     im=Image.new('P',(24,21));d=ImageDraw.Draw(im)
     if kind==4:
-        d.line((12,20,12,5),fill=1,width=2);d.line((12,6,15,2),fill=3);d.line((15,2,19,2),fill=3)
-        d.line((16,3,19,3),fill=2);d.point((17,4),fill=2);d.line((10,20,14,20),fill=1)
+        d.line((11,20,11,5),fill=1,width=3);d.line((12,5,12,19),fill=2);d.line((12,6,15,2),fill=3);d.line((15,2,19,2),fill=3)
+        d.line((15,3,19,3),fill=2);d.line((17,1,17,5),fill=3);d.point((20,3),fill=3);d.line((10,20,14,20),fill=1)
     else:
         d.rectangle((11,10,12,20),fill=1);d.line((12,12,12,20),fill=3)
         d.polygon([(5,5),(7,3),(17,3),(19,5),(19,11),(17,13),(6,13),(4,10)],fill=1)

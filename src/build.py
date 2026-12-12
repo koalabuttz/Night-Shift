@@ -35,13 +35,15 @@ T['facadebank']=bytes([0,11,0,11,11,11,11,0,0])
 T['plinthbank']=bytes([0,4,0,4,4,4,4,8,8])
 T['revealchars']=bytes([80])*16
 T['flatpaint']=b''.join(bytes([ink])*16 for ink in T['facadeink'])
+from night import install_art
+install_art(T)
 def series(prefix,main,offsets):
     pointers[prefix+'lo']=(main,offsets,0);pointers[prefix+'hi']=(main,offsets,8)
 pointers={}
 
 
 
-series('fp','flatpaint',[i*16 for i in range(9)])
+
 series('pg','paneglyphs',[j*16 for j in range(22)])
 series('pc','panecolors',T.pop('pcoffsets'))
 series('range','rangeaxis',[i*128 for i in range(16)])
@@ -78,6 +80,7 @@ for j in range(25):
     wallcode.extend([f'wrow{j}: lda wallbands+{j*84},y','tay','lda (glyphptr),y',f'sta ${0x4400+40*j:04x},x','lda (paintptr),y',f'sta ${0x5800+40*j:04x},x','ldy bandkey'])
 wallcode+=['wrow25: lda wallbands,y','rts','wlow: .byte '+','.join('<wrow'+str(i) for i in range(26)),'whigh: .byte '+','.join('>wrow'+str(i) for i in range(26))]
 src=src.replace('@wallrows','\n'.join(wallcode))
+D.update(wetphase=0xde,laneshine=0xdf,signpos=0xe0,signcount=0xe1,signbase=0xe2)
 import streetc,roads
 src=roads.emit(T,D,src)
 T.pop('pointlist')

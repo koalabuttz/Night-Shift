@@ -1,7 +1,7 @@
-# Night Shift · Street Compiler
+# Night Shift · Afterglow
 
-**Build 07 · streetcompiler**  
-Bake street geometry and camera lookups into the program.
+**Build 08 · afterglow**  
+Light the skyline and bring neon reflections to the street.
 
 Night Shift is a street driving experiment for the Commodore 64. The assembly,
 asset generators and disk builder live in [src/](src/).

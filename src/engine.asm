@@ -27,9 +27,9 @@ start:
  sta $d018
  lda #$18
  sta $d016
- lda #11
+ lda #6
  sta $d022
- lda #12
+ lda #10
  sta $d023
  lda #0
  sta $dc02
@@ -95,7 +95,7 @@ paltv:
  sta $d404
  lda #0
  sta $d025
- lda #15
+ lda #1
  sta $d026
  lda #$ff
  sta $d01c
@@ -1142,6 +1142,7 @@ straightcurb:
  lda depth
  sta prevdepth
  jsr drawcolumn
+ jsr neonsign
  jsr deck
  inc column
  ldx column
@@ -1341,6 +1342,8 @@ windowcolumn:
  bcc frontwindows
  ; Flat reveal uses the same row routine. Invalidate the bay cache because
  ; that routine shares the two indirect pointers with ordinary windows.
+ lda #0
+ sta wetphase
  lda #255
  sta prioraxis
  lda #<revealchars
@@ -1460,12 +1463,6 @@ leftfront:
  ldx mat
  lda facadebank,x
  sta openingbank
- beq stonewindows
- lda fplo,x
- sta paintptr
- lda fphi,x
- sta paintptr+1
- jmp coverage
 stonewindows:
  lda wallbay
  lsr
@@ -1539,6 +1536,7 @@ skipmullion:
 noopening:
  lda #0
 paneindex:
+ sta wetphase
  clc
  adc openingbank
  tax
@@ -2241,7 +2239,7 @@ advanceslot:
  jsr emitpair
  inc slot
  jmp sortnext
-actorsdone:rts
+actorsdone:jmp taillights
 offer:
  jsr project
  bcs offdone
@@ -2823,6 +2821,147 @@ writesprites:
  rts
 ; Project the North Quay ramp as a height field in front of the first solid wall.
 ; Sample front-to-back. A new deck band can only cover rows above the nearer terrain.
+; Hanging letters share the visible bay's projected position. Skip narrow
+; or clipped openings. Ink values under 8 select single-dot resolution.
+neonsign:
+ lda mat
+ cmp #7
+ bcs nosign
+ lda depth
+ cmp #30
+ bcs nosign
+ lda winright
+ clc
+ adc winleft
+ ror
+ lsr
+ lsr
+ cmp column
+ bne nosign
+ lda bot
+ sec
+ sbc top
+ cmp #7
+ bcc nosign
+ lda mat
+ asl
+ asl
+ asl
+ asl
+ sta signbase
+ lda wallbay
+ lsr
+ lsr
+ lsr
+ and #15
+ ora signbase
+ tax
+ lda marquee,x
+ bmi nosign
+ tax
+ lda #5
+ sta signcount
+ lda bot
+ sec
+ sbc #2
+ sta signpos
+nextletter:
+ ldy signpos
+ lda rowlo,y
+ sta destptr
+ lda rowhi,y
+ sta destptr+1
+ ldy column
+ lda letters,x
+ sta (destptr),y
+ lda destptr+1
+ and #3
+ ora #$58
+ sta destptr+1
+ lda signink,x
+ sta (destptr),y
+ dec signpos
+ inx
+ dec signcount
+ bne nextletter
+nosign:
+ rts
+
+; Two wet tire-width pools sit below the rear lamps. This pass runs only
+; when the car is facing away and the footprint fits the street.
+taillights:
+ lda finepage
+ cmp #$60
+ bne tailexit
+ lda abxh
+ lsr
+ lda abx
+ ror
+ lsr
+ lsr
+ cmp #6
+ bcc tailexit
+ cmp #34
+ bcs tailexit
+ sec
+ sbc #4
+ sta signbase
+ lda aby
+ lsr
+ lsr
+ lsr
+ tax
+ inx
+ ldy #0
+ sty signcount
+lightrow:
+ cpx #25
+ bcs tailexit
+ lda rowlo,x
+ sta destptr
+ lda rowhi,x
+ sta destptr+1
+ ldy signbase
+ stx signpos
+ ldx signcount
+ lda reflection,x
+ sta (destptr),y
+ iny
+ lda reflection+1,x
+ sta (destptr),y
+ tya
+ clc
+ adc #5
+ tay
+ lda reflection,x
+ sta (destptr),y
+ iny
+ lda reflection+1,x
+ sta (destptr),y
+ lda destptr+1
+ and #3
+ ora #$58
+ sta destptr+1
+ lda #14
+ sta (destptr),y
+ dey
+ sta (destptr),y
+ ldy signbase
+ sta (destptr),y
+ iny
+ sta (destptr),y
+ inx
+ inx
+ stx signcount
+ cpx #6
+ beq tailexit
+ ldx signpos
+ inx
+ jmp lightrow
+tailexit:
+ rts
+
+
 deck:
  lda camy
  cmp #68
@@ -3007,3 +3146,4 @@ deckfill:
  inc stripidx
  jmp nextstrip
 deckno:rts
+

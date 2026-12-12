@@ -1,72 +1,67 @@
-# Night Shift · Street Compiler
+# Night Shift · Afterglow
 
-A native Commodore 64 build of Night Shift v5. The offline compiler turns the street layout, terrain and camera rules into 6502-family code and lookup tables. After loading, the C64 drives the simulation and draws every view itself. You can turn around, leave the car and walk anywhere the original game allows.
+A native Commodore 64 build of Night Shift. Take the coupe past the hotel and the café, turn under the striped sun and cross the raised road. The city, movement, camera and wall depths come from v5. Afterglow spends some of the Street Compiler's CPU savings on a new picture.
+
+![Both builds at the start of the same drive](results/comparison.png)
 
 ## Play
 
-Mount `compiled/output/game/night-shift-v5.d64`, load the first program with `LOAD"*",8,1` and enter `RUN`. Use a joystick in port 2. Up accelerates or walks forward. Down brakes or reverses. Left and right steer. Fire gets out of the car or back in when close. The directory entry remains `NIGHT SHIFT`.
+Mount `glow/output/game/night-shift-v5.d64`, enter `LOAD"*",8,1` and then `RUN`. Use a joystick in port 2. Up accelerates, down brakes or reverses, and left and right steer. Fire leaves the car or re-enters it when nearby. While walking, up and down move you forward and back.
 
-## What changed
+The internal filename is still `NIGHT SHIFT`. The three directories retain v5's original output paths for compatibility with the loader tests. `baseline/` contains stock v5. `compiled/` contains the earlier Street Compiler build with the original art. `glow/` is Afterglow. The standalone disk supplied with this package is identical to the disk under `glow/`.
 
-In 384 development views the new build used **22.62% fewer nominal CPU cycles per loop than v5** and **19.44% fewer than the earlier ray-reuse build**. The 64-view turn on the ramp benefited most. Its terrain routine fell from 47,098 to 28,300 cycles and the complete loop fell from 178,448 to 128,510 cycles.
+## What the game draws
 
-| Mean loop cycles | Views | v5 | Ray reuse | Compiler | Saved vs v5 | Saved vs reuse |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Original route and turns | 384 | 141,664 | 136,066 | 109,615 | 22.62% | 19.44% |
-| Fresh positions | 250 | 132,829 | 127,629 | 100,640 | 24.23% | 21.15% |
-| North block moved | 250 | 131,452 | 126,299 | 99,645 | 24.20% | 21.10% |
-| Alley altered | 250 | 131,075 | 125,961 | 99,805 | 23.86% | 20.77% |
+- The far skyline is a 1,024-dot panorama. `sunset.py` preserves the sun's outline and the antenna motifs, then uses the most common tiles and a distance-based selection process to fit the remaining image into the character set. It shares 256 character slots with the rest of the street. The sky gets 64 of them in this build.
+- `night.py` compiles projected glass shapes for two architectural styles. The building, bay and floor control the light. Blinds and split office windows use the same projected window boundaries. The original data generator runs first and the Afterglow pass replaces the original art tables before assembly.
+- `marquee.py` builds a small alphabet for the signs. The runtime places a sign at a selected bay's projected center. A short or distant wall omits the lettering. Those thresholds can make a sign appear or disappear abruptly.
+- The street compositor uses the wall foot, window coverage and an interior light color to choose broken streaks on the asphalt. The bridge borrows the road textures. Two additional pools follow the rear lights in the straight-ahead driving pose. The reflections are stylized approximations on the character grid. They can shimmer in motion.
+- `coupe.py` draws five close poses on a 48-by-21 multicolor sample grid across four sprites. The distant police car borrows the coupe's silhouette and has a different color. The police car retains its own close art. With this sharing and the revised pedestrian art, the compressed sprite bank shrank by 2,046 bytes.
 
-The compiler used fewer cycles than both other builds on every one of the 1,134 paired samples. In the 384-view set, the 95th percentile fell from 182,125 to 135,387 cycles. The largest observed loop fell from 189,639 to 142,988. These are sample maxima. See `results/summary.txt` for each suite separately. All percentage calculations use unrounded values.
+The C64 still renders every view as you play. The host computer only builds the disk and runs the optional tests.
 
-The cost is a larger program, more work at build time and tighter coupling to v5. The packed program grew by 3,438 bytes, from 27,722 to 31,160. Camera setup costs about 73 more cycles on average. It patches operands so subsequent projections have less work. The asset packer leaves 819 bytes in the regions it manages. That figure excludes memory reserved for the display, simulation and other uses. `compiled/block/.build/layout.json` lists code, asset locations and unused space in those regions.
+## Measured cost
 
-## What the compiler learns from the map
+| Nominal CPU cycles | Stock v5 | Street Compiler | Afterglow |
+| --- | ---: | ---: | ---: |
+| Mean main loop | 141,664.5 | 109,615.2 | 116,569.1 |
+| Mean geometry | 99,469.6 | 75,990.2 | 82,564.0 |
+| 95th percentile main loop | 182,125 | 135,387 | 144,427 |
+| Largest sampled main loop | 189,639 | 142,988 | 154,108 |
 
-1. **Which views share the same wall information?** For each open cell, split the 16 heading sectors into four groups of four. Merge identical groups and overlap equal prefixes and suffixes. Verify every lookup. A 500-byte index and 207-byte dictionary replace 2,048 bytes. The renderer reconstructs just the current cell's 16 entries at the start of a view. The ordinary grid walk still handles unresolved rays.
-2. **Which terrain coordinates behave identically?** Evaluate the ramp over the full pair of wrapped byte coordinates. Two X values share a class only if height and glyph agree at every Y. Apply the same test to Y. The ramp has 15 horizontal profiles and three vertical regions. A 48-slot table and two byte maps recover all 65,536 pairs. Emit a routine for each of eight distances. Adjacent columns at the same coarse angle can resume that work up to their own wall distance.
-3. **Which markings could ever reach the screen here?** For the original map, the build examines 7,904 open camera positions at 64 headings. It tracks which marks survive projection and wall depth, then pools neighboring views. Merging two sets is legal only when each retains every needed mark and both stay within their original v5 lists. The compiler chooses the cheapest legal merge by extra point projections, weighted by sampled origins. It fits 768 groups into 160 masks. Across the compile-time samples, 51.9% of the original projection attempts remain. This is a count of attempts. Road-paint time fell by 26.45% on the development suite.
-4. **Which operations are constant for a view?** Patch the four cell-edge gaps and product addresses once. Generate four quadrant-specific camera transforms, keeping the cardinal-axis shortcuts. Reuse compatible wall profiles, with separate checks for windows and curbs. Draw exposed sky and street around the wall. Stream the color copy in 20 groups and share screen-page patching.
+The 384 paired views weight each sample equally. Afterglow added 6.34% to the compiler's mean loop cost and used 17.71% fewer nominal CPU cycles than stock v5. Of the roughly 32,049 cycles the compiler saved, the art uses about 6,954. All 384 Afterglow loops cost less than their v5 counterparts. The packed PRG grew from 31,160 to 32,598 bytes relative to the compiler build. The asset packer reports 439 bytes left in the regions it manages. See `glow/block/.build/layout.json` for addresses.
 
-The time improvement belongs to the whole build. `results/progression.csv` gives per-view development measurements as passes were added. For example, an extra writer for solid walls saved only about 144 cycles per loop at that stage, so the final build omits it. These exploratory measurements include code placement effects. The archive preserves the three comparison builds and the progression data, without source snapshots for the intermediate experiments.
+## What the tests establish
 
-## How we checked it
+`benchmark.py` starts each disk's program at its loader entry in py65. It compares injected views at a shop, an intersection, the ramp and on foot, plus abrupt turns and a drive. Each complete loop includes camera setup, geometry, road paint, actors and presentation. The test checks the camera, per-column wall data, depth, selected simulation state, sprite positions, expansion and enable flags. The picture itself is supposed to change. `results/bench.csv` contains the inputs, measurements and hashes. `results/timing.txt` summarizes them.
 
-- `validate.py` boots the program extracted from each disk in py65. It feeds the same pose, time and traffic inputs to all three renderers, maintaining double buffers and sprite-cache history. The original suite includes a storefront, intersection, ramp, walking, abrupt reversals and a drive across the ramp. The three additional suites sample two positions in every open tile, one in each mode. The two variant layouts each move three wall cells. They keep the ramp, outer walls and recessed shop conventions. They were devised after development and are local stress tests. A study with independently sealed new maps is still outstanding.
-- The 1,134 comparisons include 45,360 column checks against each alternative. At each column the harness checks axis, wall gap, material, bay, raw distance, corrected depth and ray angle. It also compares both screen matrices, color RAM, staged colors, wall depths, selected simulation and actor data, sprite buffers and final register bytes. The character set is checked at startup. `check_oracle.py` forces cache misses in a separate v5 copy. All 40 depths still match at the test shop, while four screen cells differ. This is the negative control.
-- `block/tests/storefront.py` independently checks 22,784 ray samples and 896 player and camera collision probes per build. It covers both ends of the recessed glass.
-- `replay.py` supplies the same joystick commands to stock and compiled code and invokes their own interrupt handlers at six corresponding program landmarks per loop. It exercises steering, traffic, walking, getting in and out of the car and sound register writes. Both timer settings matched over 97 loops each. The schedule deliberately keeps the simulations synchronized.
-- `sweep.py` runs the native camera, geometry and road-paint code from initialized RAM in a small C instruction interpreter. It checks its output against py65 on 32 probes per build. For the original city, all 7,904 legal integer player positions × 64 headings × two movement modes matched between v5 and the new build. Each of the 1,011,712 cases checks the camera coordinates, eye height, angle, 1,000 character cells, 1,000 staged color cells and 40 wall depths before actors are drawn. Multiple player poses can yield the same view. This sweep uses a fixed drawing buffer and does not compare actors, presentation, interrupts or timings.
+`sweep.py` boots v5 and Afterglow in py65 and passes their initialized memory to a C interpreter for the camera, geometry and road-paint routines. The interpreter checks 32 probes against py65 per build. At 7,904 integer player positions, 64 headings and two movement modes, all 1,011,712 pairs matched on camera X, camera Y, eye height, angle and all 40 wall depths. This test stops before actors and presentation. `glow/block/tests/storefront.py` separately checked 22,784 ray samples and 896 collision probes at the recessed shop.
 
-## How to reproduce
+`drive.py` feeds joystick input through the game's own interrupt handler, with the simulation set to 50 interrupts per second. The preview samples one completed view per three simulation ticks. Both builds follow the same route through 366 ticks. The export checks all 122 sampled poses and the logged traffic state before pairing the frames. `preview.py` reconstructs the visible screen, character set, colors, sprite data and registers in software. `export.py` uses nearest-neighbor scaling, a fixed palette and 120 ms per sample. The silent comparison clip repeats each sample for three frames at 25 fps.
 
-The measured setup used CPython 3.12.16 on Linux. Run the following in the unzipped directory. Keep Python assertions enabled. The three main builds and their measured results are included. Rerunning the commands replaces the corresponding generated files.
+These CPU measurements exclude live interrupt overhead and VIC-II bus contention. The preview is a reconstruction from RAM at a fixed playback cadence. It cannot establish displayed frame rate, tearing, joystick latency, CRT colors or hardware compatibility. VICE and original hardware remain untested for this build.
+
+## Reproduce
+
+Measured on Linux with CPython 3.12.16. Start in this directory and keep Python assertions enabled. The first three commands prepare a local environment. The fourth builds only the new disk.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements-measured.txt
-sh build.sh
-sha256sum -c disks.sha256
-python3 check_oracle.py
-python3 validate.py
-sha256sum -c variants.sha256
-python3 replay.py
-python3 summarize.py
-python3 sweep.py --jobs 4
+python3 glow/block/build.py
 ```
 
-To build just the new disk, use `python3 compiled/block/build.py`. The optional sweep needs a C11 compiler named `cc` and a little-endian host. For a short smoke test run `python3 sweep.py --jobs 2 --limit 4`. The sweep stops if it encounters an unsupported instruction.
+To rebuild all three images, run the tests and render the drive, use the following commands. The full sweep needs a little-endian host and a C11 compiler called `cc`. For a short smoke test, add `--limit 4` to the sweep command.
 
-## Where to look
+```sh
+sh build.sh
+python3 benchmark.py
+python3 sweep.py --jobs 6
+python3 drive.py compiled
+python3 drive.py glow
+python3 export.py exports
+```
 
-- `baseline/` contains the original v5 sources and disk. `candidate/` is the previous ray-reuse build. `compiled/` contains the new compiler and game. All three keep the same internal disk filename.
-- Start at `compiled/block/build.py`. The compiler transforms the ray-reuse assembly template. `streetc.py` generates terrain, visibility, drawing, camera and grid-walk code. `roads.py` selects the marking sets. `block/.build/compiled.asm` is the generated listing with asset directives resolved by the bundled assembler at build time. `symbols.json` gives addresses.
-- `results/dev.csv`, `fresh.csv`, `north.csv` and `alley.csv` contain the paired measurements. The prefixes `base_`, `pre_` and `test_` refer to stock v5, ray reuse and compiled code respectively. The output hash follows the order in `Build.frame`. Geometry includes its own setup and drawing. The new compositor moves most of the old background pass into drawing, so compare total geometry across builds. Percentiles use nearest rank.
-
-## Limits of the result
-
-The measured loop starts at the call to snapshot and ends when control returns to that call. It includes camera setup, geometry, paint, actors and presentation. The timing harness counts nominal py65 CPU cycles with prescribed state and interrupts disabled in the harness. It cannot measure video bus contention, color changes during scanout, tearing, input latency or displayed frames per second. The new color-copy order deserves particular attention during a live turn.
-
-A timing claim about the actual machine needs synchronized VICE x64sc runs with raster interrupts, separate PAL and NTSC timing, and a hardware check. This experiment makes no claim about novelty or how much AI contributed. The generator assumes v5's lens, grid, integer camera, shop and terrain conventions. It performs offline search over legal road-mask combinations and emits specialized routines. It does not train a model or store a movie of a route.
+The movie export uses FFmpeg with libx264 and DejaVu Sans Mono. Set `FONTDIR` to the folder with the regular and bold TrueType files when needed. Use `python3 export.py exports --gif-only` to skip the video dependencies. The assembler listing, symbols, extracted PRG, disk and source are included, along with the recorded test results. Rebuilding overwrites generated outputs in the corresponding build folders.
 
