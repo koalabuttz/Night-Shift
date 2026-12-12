@@ -1,151 +1,63 @@
-# Night Shift · Facet
+# Night Shift · Parallel trials
 
-[Explore a ray](Night-Shift-Facet-Explorer.html) · [Play offline](Night-Shift-Facet.html) · [Compare the taxi run](Night-Shift-Facet-Compare.mp4) · [C64 disk](Night-Shift-Facet.d64) · [PRG](Night-Shift-Facet.prg)
+Open [Night-Shift-Parallel.html](Night-Shift-Parallel.html) offline. Choose a corner and press **Show gap** to stop between the two steering responses. Replay runs at quarter speed by default.
 
-Start with **Avenue, column 19** in the explorer. The selected ray takes twelve steps. Watch the green squares on the overhead map, then tap the final pink byte. The 6510 has just loaded $D3. Its high bit is set. The next instruction branches straight to the wall handler.
+This is an experimental branch. **Pulse** has a native disk image. **Continuum** and **Loom** are offline feasibility tests against the unchanged Facet disk. The measurements describe different things, so they cannot be added together.
 
-Turn the camera or tap the street. Both programs boot from their own packed PRGs in a JavaScript CPU host. The explorer reads the actual addresses and bytes used by the new program, draws the visited cells and compares the finished images. The straight lines use the measured wall gap and quantized direction. Each square represents a map cell. On a shared column the explorer highlights the source ray. The program still applies each column’s own projection. A known face can skip the walk entirely.
+## Try Pulse
 
-In the offline game, open **Ray monitor** below the screen. Gold means graph traversal, mint means a shared direction and lavender means the precomputed visibility shortcut resolved a wall. A stationary camera can hold the street while the actors keep moving. The viewer can run at 25 Hz on a fast host. Use the side-by-side video for the simulated CPU timeline.
+Use a writable copy of [the Pulse disk](pulse/output/game/night-shift-v5.d64) in device 8. Enter `LOAD"*",8,1` then `RUN`. Use joystick port 2. Start with the stick neutral. Up accelerates, down brakes or reverses, and left and right steer. Tap fire at low speed to leave or enter a car. Hold fire and steer at speed for the handbrake. To compare the taxi, exit the starting car immediately, walk forward for just under a second, then tap fire. The original [Facet disk](joy/output/game/night-shift-v5.d64) is included for comparison. Both use the same filenames internally, so keep the disks separate.
 
-## What changed
+## 01 · Pulse
 
-The street grid contains **125 traversable cells**. Give each a number below 128. Store its east and west neighbors in the two halves of a page and do the same for north and south on a second page. A neighbor can be another traversable cell or a terminal byte in the range 128–255. A terminal identifies a solid cell through a small lookup.
+The camera and positions use the original frame snapshot. For the player's car only, the absolute load immediately before the jump to carangle in [engine.asm](pulse/block/engine.asm) reads the live heading from $0302 instead of the snapshot at $0322. Only $27B1 changes in the 61,406-byte unpacked program image. The compressed PRG grows by two bytes to 38,400. The car is still drawn once per scene. There is no extra 25 Hz sprite pass.
 
-In one direction the two instructions at the center of the [compiled walk](joy/block/.build/compiled.asm) are
+| Cycles per interrupt | Build | Turn 1 | Turn 2 | Turn 3 | Turn 4 | Mean | Street views |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 19,700 | Facet | 251 ms | 253 ms | 319 ms | 345 ms | 292 ms | 92 |
+| 19,700 | Pulse | 113 ms | 108 ms | 180 ms | 195 ms | 149 ms | 92 |
+| 17,200 | Facet | 331 ms | 395 ms | 306 ms | 329 ms | 340 ms | 79 |
+| 17,200 | Pulse | 169 ms | 222 ms | 140 ms | 164 ms | 174 ms | 79 |
 
-```asm
-facetX0: ldy graphX,x
- bmi facetwallX0
-```
+[Event timings](data/pulse.csv) start at entry to the interrupt that takes the first 25 Hz physics sample for each handbrake turn. They end at the first page switch to an angled player sprite, observed at entry to flipstores. Turn 4 ends outside the count window for some recordings. The four left turns use one seed and one route. At each budget both programs agree on player coordinates, speed, heading, camera heading, driving flag, car ID and slide flag at all 424 physics steps. This check covers the logged fields only.
 
-The first instruction moves the walk and sets the negative flag from bit 7. The second takes the wall exit if that bit is set. On the next step X and Y trade jobs. This leaves the accumulator available to track where the ray crosses the grid. The old vertical step moved that error out of the way to add or subtract 16 from a map address. The graph removes that arithmetic.
+[Extra tests](data/stress.csv) at 19,700 cycles use the same approach and change the steering sequence after tick 100. The clock in that file starts at the nominal end of tick 100, 40 ms before the first steering sample. A sustained right turn and a left-to-right reversal both register earlier. Alternating every tick briefly selects right-facing art on two Pulse frames while Facet stays centered. The live heading can get ahead of the old camera. Test sustained steering, taps, car changes, collisions and countersteering on a real machine before adopting this as a default. A follow-up could limit the early cue to steering that persists for two samples.
 
-The game chooses the positive or negative half of each page when the ray signs change. Several neighboring columns can use the same four instruction operands. Shops still have recessed glass. The terminal wall handler resolves the actual visible surface, including cases where the glass is in front of the solid cell. A separate table resolves angular sectors where the original compiler already knew the first face.
+## 02 · Continuum
 
-The 7-bit encoding fits this particular city. A larger city would need a partition, more than one byte per state or another representation. The experiment establishes a win on this game. It makes no claim of historical novelty.
+The [continuity trace](data/continuum.csv) compares the 25×40 character layer including dashboard, roads and reflections. Each cell must match all eight bitmap bytes plus the color nibble. The three shared colors were constant. Sprites are excluded. A turn means the quantized camera angle changed since the last view.
 
-## Measurements
+| Views | Matching cells per 1,000 | Whole columns matched in place per 40 |
+|---|---:|---:|
+| 72 steady-heading | 551 | 2.51 |
+| 20 turning | 188 | 0.00 |
+| All 92 | 472 | 1.97 |
 
-The reference is the byte-identical **Forge Lean** PRG in [play](play/block/.build/extracted.prg). The new source lives in joy. Both use Lean’s existing road program. All timings below are simulated CPU cycles.
+Even allowing a match anywhere in the preceding view, no whole columns survived a turn frame. The back page is two full views old. Its raw character codes match 470 cells on average. Neither measure directly predicts cycles. Try compiling shorter runs or reusing intermediate wall projections before trying a whole-column cache. This does not rule out transition programs that generate new content.
 
-| Workload | Lean geometry | Facet geometry | Reduction | Lean full frame | Facet full frame | Reduction |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 48 training views | 73,002 | 68,643 | 5.97% | 123,194 | 118,811 | 3.56% |
-| 128 fresh views | 67,671 | 64,764 | 4.30% | 110,922 | 107,992 | 2.64% |
-| 96 southern quay views | 96,055 | 93,074 | 3.10% | 146,253 | 143,268 | 2.04% |
-| 128 standard probes | 76,088 | 72,764 | 4.37% | 124,538 | 121,200 | 2.68% |
+## 03 · Loom
 
-The fresh views use two turns at the northern edge of the same compiled city. The [route definition](forge/routes.py) was set aside before the search. No camera tuple from that test appears in training. The [southern quay](proof/quay.csv) is a regression route from the previous experiment. The [standard probes](proof/poses.csv) are the same benchmark that put geometry at about 76,000 cycles. None of these tests measure generalization to a different map.
+The [assignment trace](data/loom.csv) keeps two shadow screen pages and one shared font. For each view, an offline linear assignment gives every distinct target bitmap one character code. Its cost counts changed bitmap bytes and screen code differences on the page being reused. The first 192 definitions stay fixed. Unused slots retain their bytes. Each view is reconstructed and checked for exact bitmap equality, with the original colors unchanged. This is greedy across frames. It does not model update order during scanout or implement a real-time allocator.
 
-All 128 [fresh frames](proof/holdout.csv) improved. The slowest frame fell from 144,837 to 140,268 cycles. The [taxi comparison](proof/fixed-drive.csv) used 100 matching full redraws. Facet saved 2.51% on average. One redraw at tick 252 took 246 extra cycles. At a budget of 19,700 cycles per 50 Hz interrupt, the moving leg completed 92 full redraws in 12.56 seconds, up from 90. With 17,200 cycles the count rose from 78 to 79. See the [cadence log](proof/cadence.txt). CPU timings omit VIC-II contention. Real hardware timing, disk access and joystick feel have yet to be verified.
+| Average changed bytes per view | Screen | Glyphs | Color | Total |
+|---|---:|---:|---:|---:|
+| Facet page differences | 530.3 | 151.2 | 323.5 | 1,005.0 |
+| 64 mutable slots | 534.4 | 49.7 | 323.5 | 907.6 |
+| All slots mutable, exploratory | 508.9 | 63.2 | 323.5 | 895.6 |
 
-The winning program retires the previous cross-frame wall cache. Repeated directions, neighboring projection reuse and the stationary scene shortcut remain active. The file grew from 38,257 to 38,398 bytes. Free space summed over linker regions grew from 799 to 829 bytes. The largest contiguous gap fell from 325 to 155 bytes. That fragmentation matters if the next technique needs another page.
+The 9.7% saving is relative to byte differences, independent of actual store counts. Facet already writes some unchanged bytes. A native solution must cover bookkeeping, source reads, RAM and safe publication of shared character updates. Try a small precomputed assignment for recurring road or roof patterns first.
 
-## Which changes mattered?
+## Reproduce
 
-The [one-factor tests](proof/ablate.csv) use training views, preserving the other winning settings wherever they fit. Substituting the original grid walk for the graph and its quadrant handling costs about **1,591 cycles per frame**. Keeping the graph and choosing direction signs on every ray costs about 1,031. These two comparisons overlap. Reverting the vertical projection costs 987 cycles. Restoring the old wall cache alongside the complete winner fails memory placement. The table includes layout effects such as page-crossing penalties.
-
-The [instruction profile](proof/columns.csv) splits the standard probes by code address. Visibility and walking fell from 8,495 to 7,067 cycles, while projection and slope work fell from 9,831 to 8,503. View setup cost 177 extra cycles. Painting wall rows still takes about 10,156 cycles. That is a good target for a separate experiment.
-
-## Reproduce or extend the search
-
-Use Python 3.12 with assertions enabled and Node.js 24. Keep both block/.build folders when extracting the archive. Install the [measured dependencies](requirements-measured.txt) once. No API keys or model calls are needed.
-
-```sh
-python3 -m pip install -r requirements-measured.txt
-python3 run_search.py --jobs 4 --rounds 2 --size 12 --propose proposals.json --out runs/demo
-python3 brief.py runs/demo > feedback.json
-python3 qualify.py runs/demo candidates/demo
-```
-
-The last command needs an unused directory. It rebuilds the selected plan and verifies its binary hash, checks the native code and writes candidates/demo/proof/decision.json. A release requires agreement on the image and state checks, an improvement in mean frame cycles on every route and no increase in the maximum observed frame time on any route. Inspect individual regressions too. A candidate still leaves a disk in candidates/demo/candidate/output/game for diagnosis if the final timing gate fails.
-
-For a fresh reproduction of the full search, run
-
-```sh
-python3 run_search.py --seed 6567 --rounds 5 --size 24 --propose proposals.json --jobs 5 --out runs/replay
-diff -qr runs/facet runs/replay
-```
-
-An interrupted run can resume from the same command. Increasing rounds extends a campaign. Other search settings, code changes and new proposals belong in fresh campaign directories. The search stores each evaluated plan and its ancestry separately. Supplying `--ban legacy` excludes the original walk. The flags `--reserve` and `--packed` impose memory and PRG limits. To rerank scored plans with tighter limits, try `python3 choose.py runs/facet runs/compact --reserve 799 --packed 38257`.
-
-### Proposing an idea
-
-[The training packet](proof/feedback.json) contains permitted values, outcomes and examples of failed proposals. A person, script or model can return a JSON array of new plans in the [example format](proposals.json). A single plan exported by the explorer also works. All ten fields are checked against the [compiler](joy/block/facet.py). New families still need a compiler implementation and tests.
-
-| Fields | Decision |
-| --- | --- |
-| beam, phase | Walk a grid or compiled graph. Resolve wall tokens immediately or exploit a repeated hit. Choose the signs per ray or by quadrant. |
-| pane, normal | Classify window edges, test the interior first, or use the original clipper. Choose how to index the lighting and sign tables. |
-| vertical, ramp | Encode the curb offset and shift rise lookups for the camera’s eye height. Prepare roof heights per view or calculate them per column. |
-| slice, base | Restrict texture updates to reachable rows and pack live data. Compare regular base stores with generated row routines. |
-| lens, cache | Clamp minimum depth in the lens data or in code. Keep or retire the persistent wall profiles. |
-
-Three supplied proposals, controls, fresh samples, repair, mutation and crossover produced [120 trials](runs/facet/summary.json). Of these, 101 passed the training checks, 13 failed memory placement and six missed the 128-byte reserve. The [winning plan](runs/facet/winner.json) arose through a fifth-round mutation of a crossover. The graph algorithm itself was a supplied option. On training frames, evolution improved mean full time by 32 cycles over the strongest supplied proposal.
-
-The [ranker](forge/evolve.py) minimizes mean full cycles + 0.15 × p95 + 0.08 × maximum + 0.08 × largest positive regression. It retains a frontier in mean cost, maximum cost and free bytes. The PRG limit is 38,912 bytes. The linker and loader also enforce physical constraints.
-
-### Evidence and boundaries
-
-- [Native ray sweep](proof/rays.json) compares 7,904 valid origins × 256 directions, followed by 128 reversed directions per origin. It checks 11 ray outputs including the hit surface, distance, wall bay and repeat flag. This isolates the ray kernel at column zero. It does not render two million complete screens.
-- [Frame sweep](proof/streets.txt) checks 18,204 frame pairs, including the final RGBA output, depth columns, sprites, color and motion. [Two CPU implementations](proof/validate.txt) agree on the route timings and images. They share opcode timing tables.
-- [Negative control](proof/negative.json) deliberately changes building heights. The checker identifies 621 wrong pixels in the first training view. The damaged program stays in memory only.
-- [Browser checks](proof/explorer.txt) compare six poses across all 64 camera headings, verify every recorded graph edge and test JSON export. A color match covers the simulated image. Lighting and motion on an actual CRT require a hardware test.
-
-## Play on a C64
-
-Use a writable copy of [the game disk](Night-Shift-Facet.d64) on device 8. Type `LOAD"*",8,1` and then `RUN`. Connect a joystick to port 2. The [standalone PRG](Night-Shift-Facet.prg) is identical to the program on disk. It still expects a disk drive for saves. The program targets the stock 64 KB memory map. Physical C64, drive hardware, PAL/NTSC video timing and real SID sound remain unverified.
-
-| Action | C64 | Offline player |
-| --- | --- | --- |
-| Accelerate or walk forward | Up | GO, W or ↑ |
-| Brake, then reverse | Down | BRAKE, S or ↓ |
-| Turn | Left or right | A and D or ← and → |
-| Leave a slow car or take the nearest car | Tap fire | EXIT or ENTER, Space or E |
-| Handbrake | Hold fire at speed while turning | SLIDE, Space or E |
-| Wave to the nearest person | Space | Wave or X |
-| Check nearby people and pause | F1, then F1 again | Ledger or 1 |
-| Jump half a day on the resident clock | F3 | +12 h or 3 |
-| Write a save / restore one | F5 / F7 | Save / Load or 5 / 7 |
-| Pause without opening the ledger | — | Pause or P |
-
-Hold FIRE on port 2 while the program starts to open Sunset crossing. Release it after the street appears. For the normal start, leave the stick neutral.
-
-Release the stick before using function keys. The native game polls keys once per rendered frame. Hold the key until the game responds, then release it. Joystick input runs on a faster clock. Black borders flash green on successful disk access, red after a failure. Space also flashes green for a new acquaintance, cyan for someone who recognizes you and red if nobody can answer.
-
-### Three things to try
-
-1. Exit the pink coupe immediately. Walk straight ahead for a little under a second and get into the yellow taxi. The patrol responds to taking a car for the first time. Returning to one you have already used is safe.
-2. Enter the raised road at speed. Begin turning before the intersection, hold fire and left for a short beat, then release both. The heading changes before the direction of travel catches up. Allow room for the steering to unwind. Compare the taxi with the green compact.
-3. Try the middle cross street. At long range each tick counts toward escape. When the patrol is close, a blocked sight line counts twice. Cyan stars mean the escape timer is counting down. Clear sight at close range resets it. Staying pinned for 40 ticks earns an arrest and a brief stop. Red stars indicate the stop. The lightning bolt marks damage. After three impacts a red bolt signals a lower top speed.
-
-## What the city simulates
-
-Seven vehicles share four sets of handling characteristics. A coupe, a taxi and a panel van start stationary. Four other cars follow two loops in opposite directions. They check the next step and wait behind obstacles. Taking a moving car removes it from automatic traffic. The patrol is an additional vehicle. It changes from a circuit to pursuit through the cross streets, accelerating as the star count rises. Three samples along the line between the two positions approximate visibility. Its navigation is local and can get stuck. It does not plan a guaranteed shortest path.
-
-The rear view of the controlled vehicle gets a model-specific roof, lamp or spoiler treatment. Turning and distant views share artwork and use per-car paint. Body heading, grip, camera direction and movement direction are separate. The model uses fixed-point arcade handling. Contact causes damage, a brief recoil or a traffic stop. Collision handling is approximate, and close vehicles can overlap. Ten street props can disappear on contact and stay down. There are no debris physics or rebuild cycles. The game has one neighborhood, no mission structure and no loading transitions while driving.
-
-The resident compiler keeps one quarter of the original departure slots. Each of 8,192 people retains their stable identity and one greeting bit. Nearby walkers step aside from the player’s moving car when the destination is clear. This is a local reaction. They resume their timetable after the car passes. The ledger shows hexadecimal ID, route, coordinates, slot, profile byte, travel preference and memory. Preference is descriptive. Residents still travel on foot.
-
-Eight hardware sprites cover the entire scene. The detailed car can take four. Ordinary vehicles use a pair, people and props use one each. The player and patrol take priority. Busy views can omit or overlap people and props. The dashboard also takes five character shapes from the sky dictionary.
-
-## Persistence
-
-Use a separate, writable game disk. The save files are NSJOYRIDEA and NSJOYRIDEB on device 8. Do not use these names for other files. The program checks two records, selects the newest valid one, recycles the older recognized slot and verifies a new write by reading it back. A corrupted slot can block subsequent saves. Preserve backups and start a fresh disk before the 16-bit save counter wraps. Earlier Residents saves use a different format.
-
-A hundred-byte header holds player, clock, seed, greeting, fleet, damage, broken objects and pursuit state. It is followed by a 1,024-byte greeting bitmap. Zero runs are encoded across both regions and two rolling checksum bytes follow. The archive code and the staged memory transfers run on the CPU. KERNAL file calls are substituted in the tests and browser. The archive is experimental on real hardware.
-
-In the browser, Save stores those sequential byte streams in local storage where available. Save with the page open, then use Backup under How to play to export a JSON copy. Open backup reads into the current tab. Save again to keep an imported game. New drive changes the city seed and resets the active session. It leaves the save slots available. This is an offline HTML file. Open it in a browser with JavaScript enabled. It needs no network and no model.
-
-## Rebuild
-
-Use Python 3.12 and Node.js 24. From this directory run the following commands.
+Use Python 3.12 with assertions enabled. Preserve both hidden .build folders and run these commands from the extracted directory. For analysis only, start with explore.py after installing dependencies. The archives already include the captured data.
 
 ```sh
 python3 -m pip install -r requirements-measured.txt
-sh build-all.sh
-sh verify-all.sh
+python3 pulse/block/build.py
+python3 capture.py
+python3 explore.py
+python3 stress.py
+python3 viewer.py
 ```
 
-The build checks the baseline, disk, PRG, offline player and ray explorer against [the release hashes](disks.sha256). For the browser tests, install Playwright for Python and set BROWSER to the Chromium executable. Set VIDEO=1 to rebuild the videos with ffmpeg. The comparison uses DejaVu Sans and DejaVu Sans Mono from /usr/share/fonts/truetype/dejavu. A default test run writes two temporary raw frame files for that comparison. The platform-independent game itself needs none of these build tools at runtime.
+The capture reads each packed PRG from its disk, boots it in py65, and injects interrupts at instruction boundaries. It checks the original frame records against the supplied Facet logs. All runs use seed $9358, the tape in tour.json, and 50 nominal interrupts per second. The moving count uses completed main loops at ticks 31 through 344, or 12.56 seconds. Its first frame is the transition from walking to driving. The two smaller probes use the 19,700-cycle Facet trace. The CPU host omits VIC-II contention, scanout, actual disk operations and controller latency. Neither budget is a measured hardware frame rate.

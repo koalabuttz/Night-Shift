@@ -1,0 +1,53 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Night Shift • Steering trials</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c0c16;color:#f6f2f7;font:16px/1.5 system-ui,sans-serif;--green:#79ebd5;--pink:#ff9cb8;--line:#343147;--muted:#b4afc6}main{max-width:1030px;margin:auto;padding:24px clamp(14px,4vw,44px) 52px}header,.bar,.panel,.row,.buttons,.split,.legend{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header,.mono,button,select,.tag,output,.labels{font:600 13px/1.3 ui-monospace,monospace;letter-spacing:.015em}header{color:var(--green);padding-bottom:16px;border-bottom:1px solid var(--line);letter-spacing:.12em}header span{color:var(--muted)}h1{font-size:clamp(30px,5vw,53px);line-height:1.05;letter-spacing:-.05em;margin:28px 0 12px}p{margin:0 0 18px;color:var(--muted);max-width:78ch}strong{color:white}h2{letter-spacing:-.03em;margin:0 0 8px;font-size:22px}section{margin-top:22px}.panel{margin-bottom:14px}button,select{border:1px solid #49465d;color:white;background:#1c1b2a;cursor:pointer;border-radius:7px;padding:10px 13px;min-height:40px}button:hover,select:hover{border-color:var(--green)}button[aria-pressed=true],#play{background:var(--green);color:#0c1519;border-color:var(--green)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}.buttons{gap:6px}.tag{color:var(--green);text-transform:uppercase;letter-spacing:.07em}figure{margin:0;flex:1;min-width:0;background:black;border:1px solid var(--line);border-radius:10px;overflow:hidden}figcaption{padding:10px 13px;display:flex;align-items:center;justify-content:space-between;background:#191928;gap:3px;font:bold 14px monospace}figcaption b{font-weight:500}figure:first-child figcaption{color:var(--pink)}figure:last-child figcaption{color:var(--green)}img{display:block;width:100%;image-rendering:pixelated;aspect-ratio:1.6}.split{align-items:stretch;flex-wrap:nowrap;gap:12px}.track{height:35px;position:relative;margin:22px 9px 0}.track i{position:absolute;top:0;height:8px;width:2px;background:currentColor}.track i::before{content:attr(data-label);position:absolute;left:0;transform:translateX(-50%);bottom:9px;font:11px monospace}.track input{margin:0 -9px;position:absolute;top:5px;width:calc(100% + 18px);accent-color:var(--green);cursor:ew-resize;height:26px}.deck{padding:18px 0 16px;border-bottom:1px solid var(--line)}.legend{justify-content:flex-start}.legend span,.small,summary,details{color:var(--muted);font-size:14px}#time{font-size:18px;font-variant-numeric:tabular-nums}.green{color:var(--green)}.pink{color:var(--pink)}.insight{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-top:22px;border-top:1px solid var(--line)}.insight h2{margin-top:5px}details{border-top:1px solid var(--line);padding-top:15px}summary{cursor:pointer;color:white;font-weight:600}details p{margin-top:12px}#read{margin-top:12px;font-size:15px;color:var(--green)}.buttons button{min-width:40px}#play{min-width:91px}select{max-width:100%}
+@media(max-width:620px){main{padding-top:16px}.split{gap:7px}.panel{gap:10px}.insight{grid-template-columns:1fr;gap:6px}figcaption{padding:8px;font-size:12px;flex-wrap:wrap}.tag,header{font-size:11px}.legend{gap:7px}h1{margin-top:20px}p{font-size:15px}select,button{padding:8px 10px}.row{gap:6px}#time{font-size:16px}#play{min-width:75px}#read{font-size:14px}.deck{padding-top:12px}}
+</style>
+<main>
+<header>NIGHT SHIFT <span>WYŁOM &nbsp; / &nbsp; C64 LAB</span></header>
+<h1>One byte earlier</h1>
+<p>Watch the yellow taxi. Facet takes its heading when it starts the street. Pulse reads it again when the car is drawn. Both use the same joystick recording.</p>
+<section aria-label="Steering replay">
+<div class=panel><div class=buttons id=turns><span class=tag style="margin-right:4px">Turn</span><button>01</button><button>02</button><button>03</button><button>04</button></div>
+<select id=cpu aria-label="CPU budget per interrupt"><option value="19700">19,700 cycles / interrupt</option><option value="17200">17,200 cycles / interrupt</option></select></div>
+<div class=split>
+<figure><figcaption>FACET <b id=fa></b></figcaption><img id=a alt="Baseline taxi view"></figure>
+<figure><figcaption>PULSE <b id=pu></b></figcaption><img id=b alt="Late heading taxi view"></figure></div>
+<div class=deck>
+<div class=track><i data-label="Input" style="left:12.195%"></i><i data-label="Pulse" id=pt class=green></i><i data-label="Facet" id=ft class=pink></i><input type=range min=-100 max=720 value=182 id=scrub aria-label="Milliseconds from first steering sample"></div>
+<div class=row><div class=legend><button id=play>Replay</button><select id=speed aria-label="Replay speed"><option value=".25">¼ speed</option><option value="1">1× speed</option></select></div><output id=time></output><button id=gap>Show gap</button></div>
+<div id=read></div></div>
+</section>
+<section><div class=tag>01 &nbsp; Pulse &nbsp; / &nbsp; Native trial</div><h2 id=mean></h2><p id=summary></p><p>Try a quick reversal. In a separate test with alternating taps, Pulse briefly showed a right turn while Facet stayed centered. The car can lean into a turn before the camera catches up.</p></section>
+<section class=insight>
+<div><div class=tag>02 &nbsp; Continuum &nbsp; / &nbsp; Trace</div><h2>Keep pieces of a column</h2><p>While the camera turned, <strong>18.8% of cells</strong> kept the same bitmap and color. Across 20 turning frames, zero complete columns matched any column from the previous view. Try reusing shorter runs of wall and road.</p></div>
+<div><div class=tag>03 &nbsp; Loom &nbsp; / &nbsp; Offline</div><h2>Reuse glyphs across frames</h2><p>Reassigning 64 editable character slots cut changed glyph bytes from <strong>151 to 50</strong> per view. Counting screen codes and color too, the saving fell to <strong>9.7%</strong>. A real program would also pay for choosing and applying the changes.</p></div>
+</section>
+<details><summary>How the trials work</summary>
+<p>Pulse changes the low byte of the address in a single 6502 instruction. The comparison starts at the simulated interrupt that consumes the first turning physics sample and ends when the screen switches to the first visibly angled taxi sprite. The two recordings share a time axis. All samples are captured frames, with no interpolation.</p>
+<p>The clock assumes 50 interrupts per second. The drive has four left handbrake turns in one city. Each build matched the other on all 424 logged physics steps at each budget. The street count uses the 12.56-second driving segment. The final turn can finish after that window.</p>
+<p>Continuum and Loom use the 92 completed Facet views at 19,700 cycles. Both exclude sprites. Continuum compares the previous visible layer. Loom tracks the two alternating screen pages, one shared character set and one color plane. Its offline assignment preserves every target bitmap. It does not model safe write timing.</p>
+<p>These are CPU simulations. Raster timing, video bus contention, physical controls and display latency still need testing on the C64.</p></details>
+</main>
+<script>
+const runs=TAPE_JSON;
+const $=id=>document.getElementById(id), turns=[...document.querySelectorAll('#turns button')];
+let turn=0,frame,active=false,stamp,last,clips;
+function stop(){cancelAnimationFrame(frame);active=false;$('play').textContent='Replay'}
+function draw(){
+let ms=+$('scrub').value;$('time').textContent=(ms>0?'+':'')+ms+' ms';
+clips.forEach((c,i)=>{let f=c.frames[0];for(let x of c.frames)if(x[0]<=ms)f=x;let img=$(i?'b':'a');if(img.dataset.tick!==String(f[0])){img.src='data:image/png;base64,'+f[1];img.dataset.tick=f[0]}});
+$('read').textContent=ms<0?'Before steering input.':ms<clips[1].delay?'Both cars still face forward.':ms<clips[0].delay?'Pulse has turned. Facet still faces forward.':'Both cars have registered the turn.';
+}
+function gap(){stop();$('scrub').value=Math.round((clips[0].delay+clips[1].delay)/2);draw()}
+function change(){
+let high=$('cpu').value==='19700';clips=runs[$('cpu').value][turn];turns.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===turn)));
+clips.forEach((c,i)=>{$(i?'pu':'fa').textContent=Math.round(c.delay)+' ms';$(i?'pt':'ft').style.left=((c.delay+100)/8.2)+'%';$(i?'a':'b').dataset.tick=''});
+$('mean').textContent=high?'292 → 149 ms to show a turn':'340 → 174 ms to show a turn';
+$('summary').textContent='Average over the four turns. The taxi reacted one street frame earlier every time. Both builds completed '+(high?'92 street redraws at 7.32 Hz.':'79 street redraws at 6.29 Hz.');gap()
+}
+function run(t){if(!active)return;stamp+=(t-last)*Number($('speed').value);last=t;$('scrub').value=stamp;draw();if(stamp>=720)stop();else frame=requestAnimationFrame(run)}
+$('play').onclick=()=>{if(active){stop();$('play').textContent='Resume';return}stamp=$('play').textContent==='Resume'?+$('scrub').value:-100;last=performance.now();active=true;$('play').textContent='Pause';frame=requestAnimationFrame(run)};
+turns.forEach((b,i)=>b.onclick=()=>{turn=i;change()});$('cpu').onchange=change;$('scrub').oninput=()=>{stop();draw()};$('gap').onclick=gap;change()
+</script></html>

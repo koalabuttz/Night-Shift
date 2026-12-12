@@ -2072,7 +2072,7 @@ actors:
  sta objx
  lda sy
  sta objy
- lda syaw
+ lda yaw
  jmp carangle
 carpark:
  lda sparkx
